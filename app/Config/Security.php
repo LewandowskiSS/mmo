@@ -14,8 +14,13 @@ class Security extends BaseConfig
      * Protection Method for Cross Site Request Forgery protection.
      *
      * @var string 'cookie' or 'session'
+     *
+     * 'session' — токен живёт в сессии (24 ч бездействия) и не теряется при
+     * протухании cookie CSRF (expires 7200) после долгого простоя вкладки:
+     * именно это давало ошибку «The action you requested is not allowed.»
+     * при возврате на вкладку и фоновых запросах.
      */
-    public string $csrfProtection = 'cookie';
+    public string $csrfProtection = 'session';
 
     /**
      * --------------------------------------------------------------------------
@@ -80,7 +85,11 @@ class Security extends BaseConfig
      *
      * Redirect to previous page with error on failure.
      *
+     * Отключено намеренно: при провале проверки AJAX-запросы должны получать
+     * JSON (403 + актуальный токен) для тихого повтора, а не редирект или
+     * системную HTML-страницу «The action you requested is not allowed.».
+     *
      * @see https://codeigniter4.github.io/userguide/libraries/security.html#redirection-on-failure
      */
-    public bool $redirect = (ENVIRONMENT === 'production');
+    public bool $redirect = false;
 }

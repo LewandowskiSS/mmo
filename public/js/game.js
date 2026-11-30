@@ -5,35 +5,100 @@ if (window.Swal && Swal.defaults) {
 }
 
 (function () {
+    // Глобальная задержка между игровыми действиями (анти-спам).
+    const COOLDOWN_MS = 3000;
+    let lastActionAt = 0;
+
+    // Защита от повторной отправки (isProcessing): пока запрос в процессе,
+    // новые вызовы post() игнорируются — исключает гонку при свёртке/
+    // разворачивании вкладки, фоновых таймерах и быстрых кликах.
+    let isProcessing = false;
+
+    // Актуальный CSRF-токен (читается из мета-тега, обновляется из ответов сервера).
+    let csrfRaw = '';
+
     function csrfToken() {
         const el = document.querySelector('meta[name="csrf-token"]');
         return el ? el.getAttribute('content') : '';
     }
 
-    // Глобальная задержка между игровыми действиями (анти-спам).
-    const COOLDOWN_MS = 3000;
-    let lastActionAt = 0;
+    /** Прочитать токен из мета-тега страницы. */
+    function refreshCsrf() {
+        const el = document.querySelector('meta[name="csrf-token"]');
+        csrfRaw = el ? (el.getAttribute('content') || '') : '';
+        return csrfRaw;
+    }
 
-    async function post(url, data = {}, cooldownMs = COOLDOWN_MS) {
+    /** Записать свежий токен в мета-тег (из заголовка X-CSRF-TOKEN или поля csrf_hash). */
+    function setCsrf(hash) {
+        if (!hash) return;
+        csrfRaw = hash;
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) meta.setAttribute('content', hash);
+    }
+
+    async function post(url, data = {}, cooldownMs = COOLDOWN_MS, retry = true) {
         const wait = lastActionAt + cooldownMs - Date.now();
         if (wait > 0) {
             await new Promise((resolve) => setTimeout(resolve, wait));
         }
         lastActionAt = Date.now();
 
-        const fd = new FormData();
-        Object.entries(data).forEach(([k, v]) => fd.append(k, v));
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'X-CSRF-TOKEN': csrfToken(), 'X-Requested-With': 'XMLHttpRequest' },
-            body: fd,
-        });
-        return res.json();
+        if (isProcessing) return { _blocked: true };
+        isProcessing = true;
+
+        try {
+            const fd = new FormData();
+            Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrfToken(), 'X-Requested-With': 'XMLHttpRequest' },
+                body: fd,
+            });
+
+            // Сервер всегда шлёт свежий токен в заголовке X-CSRF-TOKEN и/или в поле csrf_hash.
+            setCsrf(res.headers.get('X-CSRF-TOKEN'));
+
+            let dataJson;
+            try { dataJson = await res.json(); } catch (e) { dataJson = {}; }
+            setCsrf(dataJson.csrf_hash);
+
+            // CSRF протух после долгого простоя вкладки — тихо повторяем запрос с новым токеном.
+            if (res.status === 403 && retry && dataJson.csrf_hash) {
+                return post(url, data, 0, false);
+            }
+
+            return dataJson;
+        } catch (e) {
+            return { success: false, message: 'Ошибка соединения' };
+        } finally {
+            isProcessing = false;
+        }
     }
 
-    async function get(url) {
-        const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-        return res.json();
+    async function get(url, retry = true) {
+        try {
+            const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+
+            setCsrf(res.headers.get('X-CSRF-TOKEN'));
+
+            let dataJson;
+            try { dataJson = await res.json(); } catch (e) { dataJson = {}; }
+            setCsrf(dataJson.csrf_hash);
+
+            if (res.status === 403 && retry && dataJson.csrf_hash) {
+                return get(url, false);
+            }
+
+            return dataJson;
+        } catch (e) {
+            return { success: false, message: 'Ошибка соединения' };
+        }
+    }
+
+    /** Явное обновление токена при возврате на вкладку / фокусе окна. */
+    function syncCsrf() {
+        return refreshCsrf();
     }
 
     // Всплывающее сообщение (toast)
@@ -163,7 +228,18 @@ if (window.Swal && Swal.defaults) {
         }
     }
 
-    window.Game = { csrfToken, post, get, toast, updateState, COOLDOWN_MS, fmt: formatCurrency, isImage: (e) => typeof e === 'string' && e.startsWith('/') };
+    // Возврат на вкладку после долгого простоя: перечитываем токен из <meta>,
+    // чтобы следующий POST не ушёл с устаревшим значением.
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshCsrf();
+    });
+    window.addEventListener('focus', () => refreshCsrf());
+
+    window.Game = {
+        csrfToken, refreshCsrf, syncCsrf, setCsrf, post, get, toast, updateState, COOLDOWN_MS,
+        fmt: formatCurrency,
+        isImage: (e) => typeof e === 'string' && e.startsWith('/'),
+    };
 })();
 
 // Фолбэк: если Alpine по какой-то причине не поднялся — показываем приложение

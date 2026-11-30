@@ -148,6 +148,8 @@ document.addEventListener('alpine:init', () => {
             chance_material: 0
         },
         locations: <?= json_encode($locations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,
+        // Флаг «запрос на переход уже в полёте» — исключает двойное списание.
+        traveling: false,
 
         openModal(id) {
             const loc = this.locations.find(l => parseInt(l.id) === parseInt(id));
@@ -168,21 +170,14 @@ document.addEventListener('alpine:init', () => {
         },
 
         async travel(type) {
-            const formData = new FormData();
-            formData.append('location_id', this.modalData.id);
-            formData.append('type', type);
-
+            if (this.traveling) return;
+            this.traveling = true;
             try {
-                const response = await fetch('/locations/travel', {
-                    method: 'POST',
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
-                    },
-                    body: formData
-                });
-
-                const data = await response.json();
+                const data = await Game.post('/locations/travel', {
+                    location_id: this.modalData.id,
+                    type: type,
+                }, 0);
+                if (data._blocked) return;
 
                 if (data.ok) {
                     this.currentLocationId = this.modalData.id;
@@ -199,6 +194,8 @@ document.addEventListener('alpine:init', () => {
                 }
             } catch (e) {
                 Game.toast('Ошибка соединения', 'error');
+            } finally {
+                this.traveling = false;
             }
         }
     }));

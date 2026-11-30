@@ -221,6 +221,26 @@ abstract class BaseController extends Controller
         return (bool) $this->session->get('user_id');
     }
 
+    /**
+     * JSON-ответ с актуальным CSRF-токеном. Клиент (public/js/game.js) читает
+     * заголовок X-CSRF-TOKEN и поле csrf_hash и обновляет мета-тег, поэтому
+     * фоновые/повторные действия не падают с «The action you requested is not
+     * allowed.». На 403 фильтр CsrfGuard сам отдаёт свежий токен для повтора.
+     */
+    protected function json(array $payload, int $status = 200)
+    {
+        $hash = csrf_hash();
+        $payload['csrf_hash'] = $hash;
+        if (! isset($payload['csrf'])) {
+            $payload['csrf'] = false;
+        }
+
+        return $this->response
+            ->setStatusCode($status)
+            ->setHeader('X-CSRF-TOKEN', $hash)
+            ->setJSON($payload);
+    }
+
     protected function currentCharacter()
     {
         if (! $this->session->get('user_id')) {

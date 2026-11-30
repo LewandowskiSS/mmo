@@ -2,9 +2,9 @@
 
 namespace Config;
 
+use App\Filters\CsrfGuard;
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
-use CodeIgniter\Filters\CSRF;
 use CodeIgniter\Filters\DebugToolbar;
 use CodeIgniter\Filters\ForceHTTPS;
 use CodeIgniter\Filters\Honeypot;
@@ -25,7 +25,7 @@ class Filters extends BaseFilters
      * or [filter_name => [classname1, classname2, ...]]
      */
     public array $aliases = [
-        'csrf'          => CSRF::class,
+        'csrf'          => CsrfGuard::class,
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
@@ -78,6 +78,8 @@ class Filters extends BaseFilters
         ],
         'after' => [
             'honeypot',
+            // Отдаёт клиенту актуальный CSRF-токен (заголовок + csrf_hash в JSON).
+            'csrf',
             // 'secureheaders',
         ],
     ];
