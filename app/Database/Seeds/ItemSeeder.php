@@ -69,7 +69,7 @@ class ItemSeeder extends Seeder
             ['name' => 'Железные сапоги', 'type' => 'boots', 'stat' => 'defense', 'value' => 8, 'price' => 170, 'description' => 'Тяжёлые железные сапоги.', 'emoji' => '/img/equipment/Iron Boot.png', 'rarity' => 'uncommon'],
             // Амулет (amulet): [1, 0.25]
             ['name' => 'Амулет удачи', 'type' => 'amulet', 'stat' => 'attack', 'value' => 2, 'price' => 60, 'description' => 'Небольшой амулет, приносящий удачу.', 'emoji' => '🔮', 'rarity' => 'common'],
-            ['name' => 'Амулет силы', 'type' => 'amulet', 'stat' => 'attack', 'value' => 4, 'price' => 220, 'description' => 'Амулет, усиливающий мощь владельца.', 'emoji' => '📿', 'rarity' => 'uncommon'],
+            ['name' => 'Амулет силы', 'type' => 'amulet', 'stat' => 'attack', 'value' => 4, 'price' => 220, 'description' => 'Амулет, усиливающий мощь владельца.', 'emoji' => '/img/amulets/strength_amulet.png', 'rarity' => 'uncommon'],
 
             // Руда по 7 редкостям (material, required_level = 1)
             ['name' => 'Каменная руда', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 1, 'description' => 'Обычный кусок камня с вкраплениями руды.', 'emoji' => '🪨', 'rarity' => 'common'],
