@@ -156,7 +156,7 @@ if (! function_exists('game_icon_src')) {
                 return $resolved;
             }
             $name = basename($relative);
-            foreach (['/img/monsters/', '/img/weapons/', '/img/shields/', '/img/armor/', '/img/misc/', '/img/ores/', '/img/tools/', '/img/chests/'] as $dir) {
+            foreach (['/img/monsters/', '/img/weapons/', '/img/shields/', '/img/armor/', '/img/greaves/', '/img/misc/', '/img/ores/', '/img/tools/', '/img/chests/'] as $dir) {
                 $resolved = game_icon_normalize_path($dir . $name);
                 if ($resolved !== '') {
                     return $resolved;
@@ -191,7 +191,7 @@ if (! function_exists('game_icon_src')) {
         // Слаг без папки и расширения ('demon', 'slime', 'demon.') → файл в /img/monsters/ или /img/misc/.
         $slug = rtrim(strtolower($plain), '.');
         if ($slug !== '' && preg_match('/^[a-z0-9_-]{1,64}$/', $slug)) {
-            foreach (['/img/monsters/', '/img/weapons/', '/img/shields/', '/img/armor/', '/img/misc/', '/img/ores/', '/img/tools/'] as $dir) {
+            foreach (['/img/monsters/', '/img/weapons/', '/img/shields/', '/img/armor/', '/img/greaves/', '/img/misc/', '/img/ores/', '/img/tools/'] as $dir) {
                 $resolved = game_icon_normalize_path($dir . $slug . '.png');
                 if ($resolved !== '') {
                     return $resolved;

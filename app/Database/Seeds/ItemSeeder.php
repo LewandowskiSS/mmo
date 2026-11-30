@@ -62,7 +62,7 @@ class ItemSeeder extends Seeder
             ['name' => 'Кожаные перчатки', 'type' => 'gauntlet', 'stat' => 'defense', 'value' => 1, 'price' => 35, 'description' => 'Мягкие кожаные перчатки.', 'emoji' => '🧤', 'rarity' => 'common'],
             ['name' => 'Стальные рукавицы', 'type' => 'gauntlet', 'stat' => 'attack', 'value' => 4, 'price' => 190, 'description' => 'Тяжёлые стальные рукавицы.', 'emoji' => '🧤', 'rarity' => 'uncommon'],
             // Поножи (greaves): [1, 0.55]
-            ['name' => 'Кожаные поножи', 'type' => 'greaves', 'stat' => 'defense', 'value' => 2, 'price' => 38, 'description' => 'Прочные кожаные поножи.', 'emoji' => '🦵', 'rarity' => 'common'],
+            ['name' => 'Кожаные поножи', 'type' => 'greaves', 'stat' => 'defense', 'value' => 2, 'price' => 38, 'description' => 'Прочные кожаные поножи.', 'emoji' => '/img/greaves/leather_greaves.png', 'rarity' => 'common'],
             ['name' => 'Стальные поножи', 'type' => 'greaves', 'stat' => 'defense', 'value' => 9, 'price' => 200, 'description' => 'Поножи из кованой стали.', 'emoji' => '🦵', 'rarity' => 'uncommon'],
             // Сапоги (boots): [1, 0.45]
             ['name' => 'Кожаные сапоги', 'type' => 'boots', 'stat' => 'defense', 'value' => 2, 'price' => 35, 'description' => 'Удобные кожаные сапоги.', 'emoji' => '/img/equipment/Leather Boot.png', 'rarity' => 'common'],
