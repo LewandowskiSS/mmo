@@ -93,10 +93,10 @@ $gold_text = rtrim(rtrim(number_format($gold_num, $gold_dec, '.', ''), '0'), '.'
             <template x-if="event && event.type === 'material'">
                 <div class="text-center space-y-2 w-full max-w-md mx-auto">
                     <div class="w-20 h-20 flex items-center justify-center mx-auto">
-                        <img src="/img/ores/copper_deposit.png" alt="Медная залежь" class="w-16 h-16 object-contain shrink-0">
+                        <img :src="event.deposit_image || '/img/ores/copper_deposit.png'" :alt="event.deposit_name || 'Залежь'" class="w-16 h-16 object-contain shrink-0">
                     </div>
                     <p class="font-bold text-lg text-white" x-text="event.deposit_name || event.title"></p>
-                    <p class="text-xs rarity-common">Уровень 1 • Обычный</p>
+                    <p class="text-xs" :class="'rarity-' + (event.ore_rarity || 'common')" x-text="'Уровень ' + (event.ore_level || 1) + ' • ' + rarityLabel(event.ore_rarity || 'common')"></p>
                     <p class="text-xs text-slate-400" x-text="event.message"></p>
                     <div class="flex justify-center mt-3">
                         <button type="button" :disabled="event.depleted" class="w-full max-w-xs py-2 rounded-lg bg-[#f8b896] hover:bg-[#f5a67c] text-neutral-900 font-bold disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5" @click="openMining()"><img src="/img/tools/stone_pickaxe.png" class="w-4 h-4 shrink-0 object-contain" alt=""> Добыть</button>
@@ -142,7 +142,7 @@ $gold_text = rtrim(rtrim(number_format($gold_num, $gold_dec, '.', ''), '0'), '.'
 <div x-show="miningOpen" x-cloak class="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" @click.self="miningOpen = false">
     <div class="w-full max-w-md rounded-xl bg-neutral-900 border border-neutral-700 p-6 relative shadow-2xl">
         <button type="button" class="absolute top-3 right-3 text-2xl text-slate-400 hover:text-white" @click="miningOpen = false">×</button>
-        <div class="text-center"><img src="/img/ores/copper_ore.png" class="w-20 h-20 object-contain mx-auto" alt="Медная руда"><div class="text-lg font-bold rarity-common">Медная руда</div><div class="text-white font-semibold">Горное дело</div><div class="text-sm text-slate-400">Уровень 1</div></div>
+        <div class="text-center"><img :src="event?.ore_image || '/img/ores/copper_ore.png'" class="w-20 h-20 object-contain mx-auto" :alt="event?.ore_name || 'Руда'"><div class="text-lg font-bold" :class="rarityText(event?.ore_rarity || 'common')" x-text="event?.ore_name || 'Медная руда'"></div><div class="text-white font-semibold">Горное дело</div><div class="text-sm text-slate-400" x-text="'Уровень ' + (event?.ore_level || 1)"></div></div>
         <div class="mt-5 text-sm"><div class="flex justify-between border-b border-neutral-700 py-2"><span>Уровень горного дела</span><b x-text="event?.mining_level ?? 1"></b></div><div class="flex justify-between border-b border-neutral-700 py-2"><span>Экипировано</span><span class="flex items-center gap-1" :class="(event?.pickaxe) ? 'rarity-' + event.pickaxe.rarity : 'text-slate-500'"><img x-show="event?.pickaxe" :src="event?.pickaxe ? event.pickaxe.image : ''" class="w-5 h-5 object-contain"><span x-text="event?.pickaxe ? event.pickaxe.name : 'Кирка не надета'"></span></span></div><div class="flex justify-between py-2"><span>Осталось руды</span><b x-text="event?.remaining_strikes ?? 0"></b></div></div>
         <div class="mt-5"><div class="flex justify-between text-sm"><b x-text="miningPercent() + '%'" class="text-white"></b><span x-text="(Math.max(0, Number(event?.mining_xp_needed || 50) - Number(event?.mining_xp || 0)) + ' опыта осталось')" class="text-slate-400"></span></div><div class="h-2 bg-neutral-700 rounded-full mt-2"><div class="h-full bg-emerald-500 rounded-full" :style="'width:' + miningPercent() + '%' "></div></div></div>
         <button type="button" @click="mine('/mining/mine', 'single')" :disabled="busy || miningCooldown > 0 || !event?.pickaxe || !event?.remaining_strikes" class="mt-6 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold w-full py-2.5 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed">
@@ -163,7 +163,7 @@ $gold_text = rtrim(rtrim(number_format($gold_num, $gold_dec, '.', ''), '0'), '.'
     </div>
 </div>
 
-<template x-if="toastMining"><div x-cloak class="fixed top-4 left-4 z-50 bg-neutral-900/95 border border-neutral-700 rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-3"><div class="relative"><img src="/img/ores/copper_ore.png" class="w-9 h-9 object-contain"><span class="absolute -bottom-1 -left-1 bg-indigo-600 text-[10px] rounded px-1" x-text="toastMining.count + 'x'"></span></div><div class="text-xs"><div class="text-white font-medium">Добыто: +<span x-text="toastMining.count"></span> Медная руда <span class="text-slate-400">(в хранилище)</span></div><div class="text-emerald-300">⛏️ +<span x-text="toastMining.miningXp"></span> Опыта горного дела</div><div x-show="toastMining.levelUp" class="text-amber-300">Уровень горного дела повышен до <span x-text="event?.mining_level ?? 1"></span>!</div></div></div></template>
+<template x-if="toastMining"><div x-cloak class="fixed top-4 left-4 z-50 bg-neutral-900/95 border border-neutral-700 rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-3"><div class="relative"><img :src="toastMining.image" class="w-9 h-9 object-contain"><span class="absolute -bottom-1 -left-1 bg-indigo-600 text-[10px] rounded px-1" x-text="toastMining.count + 'x'"></span></div><div class="text-xs"><div class="text-white font-medium">Добыто: +<span x-text="toastMining.count"></span> <span x-text="toastMining.name"></span> <span class="text-slate-400">(в хранилище)</span></div><div class="text-emerald-300">⛏️ +<span x-text="toastMining.miningXp"></span> Опыта горного дела</div><div x-show="toastMining.levelUp" class="text-amber-300">Уровень горного дела повышен до <span x-text="event?.mining_level ?? 1"></span>!</div></div></div></template>
 
 </div>
 </div>
@@ -237,7 +237,7 @@ function gameDashboard(initialEnergy, initialGold, initialMiningLevel, initialMi
                 this.event.mining_xp_needed = data.mining_xp_needed;
                 this.energy = data.state.energy;
                 Game.updateState(data.state);
-                this.toastMining = { count: data.mined, miningXp: data.mining_xp_gained, levelUp: data.mining_level_up };
+                this.toastMining = { count: data.mined, miningXp: data.mining_xp_gained, levelUp: data.mining_level_up, name: this.event?.ore_name || 'Медная руда', image: this.event?.ore_image || '/img/ores/copper_ore.png' };
                 clearTimeout(this.miningTimer); this.miningTimer = setTimeout(() => this.toastMining = null, 3500);
                 if (data.depleted) { this.miningOpen = false; this.stopMiningCooldown(); }
             } catch (e) { Game.toast('Ошибка соединения', 'error'); this.stopMiningCooldown(); } finally { this.busy = false; }

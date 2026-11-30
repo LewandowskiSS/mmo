@@ -366,12 +366,12 @@
             </div>
 
         <nav class="no-scrollbar p-2 md:p-2 space-y-1 text-sm flex-1 overflow-y-auto">
-            <!-- Adventure -->
+            <!-- Приключения -->
             <div class="mb-1">
-                <button @click="toggleSection('adv')" title="Adventure"
+                <button @click="toggleSection('adv')" title="Приключения"
                     class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white text-xs uppercase tracking-wider font-semibold">
                     <?= game_icon('/img/misc/fight.png', 'h-4 w-4') ?>
-                    <span x-show="!sidebarCollapsed || sidebarMobile" x-cloak>Adventure</span>
+                    <span x-show="!sidebarCollapsed || sidebarMobile" x-cloak>Приключения</span>
                     <svg x-show="!sidebarCollapsed || sidebarMobile" x-cloak :class="advOpen ? 'rotate-180' : ''"
                         class="ml-auto w-4 h-4 text-slate-400 transition-transform duration-200"
                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -388,12 +388,12 @@
                 </div>
             </div>
 
-            <!-- Character -->
+            <!-- Персонаж -->
             <div class="mb-1">
-                <button @click="toggleSection('char')" title="Character"
+                <button @click="toggleSection('char')" title="Персонаж"
                     class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white text-xs uppercase tracking-wider font-semibold">
                     <?= game_icon('/img/misc/character.png', 'h-4 w-4') ?>
-                    <span x-show="!sidebarCollapsed || sidebarMobile" x-cloak>Character</span>
+                    <span x-show="!sidebarCollapsed || sidebarMobile" x-cloak>Персонаж</span>
                     <svg x-show="!sidebarCollapsed || sidebarMobile" x-cloak :class="charOpen ? 'rotate-180' : ''"
                         class="ml-auto w-4 h-4 text-slate-400 transition-transform duration-200"
                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -430,12 +430,12 @@
                 </div>
             </div>
 
-            <!-- Game -->
+            <!-- Игра -->
             <div class="mb-1">
-                <button @click="toggleSection('game')" title="Game"
+                <button @click="toggleSection('game')" title="Игра"
                     class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white text-xs uppercase tracking-wider font-semibold">
                     <?= game_icon('/img/misc/main.png', 'h-4 w-4') ?>
-                    <span x-show="!sidebarCollapsed || sidebarMobile" x-cloak>Game</span>
+                    <span x-show="!sidebarCollapsed || sidebarMobile" x-cloak>Игра</span>
                     <svg x-show="!sidebarCollapsed || sidebarMobile" x-cloak :class="gameOpen ? 'rotate-180' : ''"
                         class="ml-auto w-4 h-4 text-slate-400 transition-transform duration-200"
                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>

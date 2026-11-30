@@ -118,7 +118,7 @@ class MiningController extends Game
             return $this->rollbackError($db, 'Не удалось сохранить добычу.', 500);
         }
         $db->transCommit();
-        (new EventLogModel())->insert(['character_id' => $character->id, 'type' => 'mining', 'message' => "Добыто: +{$amount} {$ore->name} (в хранилище)", 'rarity' => 'common', 'emoji' => '/img/ores/copper_ore.png']);
+        (new EventLogModel())->insert(['character_id' => $character->id, 'type' => 'mining', 'message' => "Добыто: +{$amount} {$ore->name} (в хранилище)", 'rarity' => 'common', 'emoji' => $session->deposit_image ?: '/img/ores/copper_deposit.png']);
 
         // Прогресс задания на добычу руды: одиночный удар (mine) = 1, «Добыть всё» (mineAll) = фактическое количество
         $this->progressTask((int) $character->id, 'mine', $amount);

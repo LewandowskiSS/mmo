@@ -16,15 +16,15 @@ class ItemSeeder extends Seeder
             ['name' => 'Зелье здоровья', 'type' => 'consumable', 'stat' => 'hp', 'value' => 30, 'price' => 25, 'description' => 'Восстанавливает 30 HP.', 'emoji' => '/img/misc/health_potion.png', 'rarity' => 'common'],
             // uncommon
             ['name' => 'Железный меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 14, 'price' => 200, 'description' => 'Кованый железный клинок.', 'emoji' => '⚔️', 'rarity' => 'uncommon'],
-            ['name' => 'Стальная броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 12, 'price' => 220, 'description' => 'Тяжёлая стальная броня.', 'emoji' => '🛡️', 'rarity' => 'uncommon'],
+            ['name' => 'Стальная броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 12, 'price' => 220, 'description' => 'Тяжёлая стальная броня.', 'emoji' => '/img/armor/steel_armor.png', 'rarity' => 'uncommon'],
             ['name' => 'Зелье энергии', 'type' => 'consumable', 'stat' => 'energy', 'value' => 10, 'price' => 40, 'description' => 'Восстанавливает 10 энергии.', 'emoji' => '/img/misc/energy_potion.png', 'rarity' => 'uncommon'],
             // rare
             ['name' => 'Мифриловый меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 38, 'price' => 500, 'description' => 'Лёгкий и острый мифриловый клинок.', 'emoji' => '🗡️', 'rarity' => 'rare'],
             ['name' => 'Мифриловая броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 32, 'price' => 550, 'description' => 'Броня из звонкого мифрила.', 'emoji' => '🛡️', 'rarity' => 'rare'],
-            ['name' => 'Большое зелье', 'type' => 'consumable', 'stat' => 'hp', 'value' => 60, 'price' => 120, 'description' => 'Восстанавливает 60 HP.', 'emoji' => '🧪', 'rarity' => 'rare'],
+            ['name' => 'Большое зелье', 'type' => 'consumable', 'stat' => 'hp', 'value' => 60, 'price' => 120, 'description' => 'Восстанавливает 60 HP.', 'emoji' => '/img/misc/big_hp_potion.png', 'rarity' => 'rare'],
             // elite
             ['name' => 'Рунический меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 87, 'price' => 900, 'description' => 'Клинок, покрытый светящимися рунами.', 'emoji' => '🗡️', 'rarity' => 'elite'],
-            ['name' => 'Руническая броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 74, 'price' => 950, 'description' => 'Доспех, усиленный древними рунами.', 'emoji' => '🛡️', 'rarity' => 'elite'],
+            ['name' => 'Руническая броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 74, 'price' => 950, 'description' => 'Доспех, усиленный древними рунами.', 'emoji' => '/img/armor/runic_armor.png', 'rarity' => 'elite'],
             // epic
             ['name' => 'Драконий меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 184, 'price' => 1500, 'description' => 'Клинок, выкованный из клыка дракона.', 'emoji' => '/img/weapons/dragon_sword.png', 'rarity' => 'epic'],
             ['name' => 'Драконья броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 156, 'price' => 1600, 'description' => 'Чешуйчатая драконья броня.', 'emoji' => '🛡️', 'rarity' => 'epic'],
@@ -43,11 +43,12 @@ class ItemSeeder extends Seeder
             ['name' => 'Клинок Хаоса', 'type' => 'weapon', 'stat' => 'attack', 'value' => 714, 'price' => 60000, 'description' => 'Мифический клинок, рожденный в хаосе.', 'emoji' => '/img/weapons/chaos_sword.png', 'rarity' => 'mythic'],
             ['name' => 'Доспех Хаоса', 'type' => 'armor', 'stat' => 'defense', 'value' => 607, 'price' => 60000, 'description' => 'Мифический доспех, не подвластный времени.', 'emoji' => '🛡️', 'rarity' => 'mythic'],
             // ancient
-            ['name' => 'Древний клинок Вечности', 'type' => 'weapon', 'stat' => 'attack', 'value' => 1052, 'price' => 150000, 'description' => 'Древний артефакт из забытых веков.', 'emoji' => '🗡️', 'rarity' => 'ancient'],
-            ['name' => 'Древний доспех Эонов', 'type' => 'armor', 'stat' => 'defense', 'value' => 894, 'price' => 150000, 'description' => 'Доспех, созданный прежде сотворения мира.', 'emoji' => '🛡️', 'rarity' => 'ancient'],
+            ['name' => 'Древний меч вечности', 'type' => 'weapon', 'stat' => 'attack', 'value' => 1052, 'price' => 150000, 'description' => 'Древний артефакт из забытых веков.', 'emoji' => '/img/weapons/ancient_sword.png', 'rarity' => 'ancient'],
+            ['name' => 'Древний доспех Эонов', 'type' => 'armor', 'stat' => 'defense', 'value' => 894, 'price' => 150000, 'description' => 'Доспех, созданный прежде сотворения мира.', 'emoji' => '/img/armor/aeon_ancient_armor.png', 'rarity' => 'ancient'],
             // material (добыча из залежей)
             ['name' => 'Медная руда', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 1, 'description' => 'Кусок необработанной медной руды, добытый из залежи.', 'emoji' => '/img/ores/copper_ore.png', 'rarity' => 'common'],
             ['name' => 'Медный слиток', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 8, 'description' => 'Слиток меди, выплавленный в Плавильне из медной руды.', 'emoji' => '/img/ores/copper_ingot.png', 'rarity' => 'common'],
+            ['name' => 'Железный слиток', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 14, 'description' => 'Слиток железа, выплавленный в Плавильне из железной руды.', 'emoji' => '/img/ores/iron_ingot.png', 'rarity' => 'uncommon'],
             // pickaxe (Лавка инструментов)
             ['name' => 'Каменная кирка', 'type' => 'pickaxe', 'stat' => 'mining_power', 'value' => 3, 'price' => 500, 'description' => 'Простая каменная кирка. Позволяет добыть до 3 ед. руды с одной залежи.', 'emoji' => '/img/tools/stone_pickaxe.png', 'rarity' => 'common'],
             ['name' => 'Железная кирка', 'type' => 'pickaxe', 'stat' => 'mining_power', 'value' => 5, 'price' => 15000, 'description' => 'Крепкая железная кирка. Позволяет добыть до 5 ед. руды с одной залежи.', 'emoji' => '/img/tools/iron_pickaxe.png', 'rarity' => 'uncommon'],
@@ -72,7 +73,7 @@ class ItemSeeder extends Seeder
 
             // Руда по 7 редкостям (material, required_level = 1)
             ['name' => 'Каменная руда', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 1, 'description' => 'Обычный кусок камня с вкраплениями руды.', 'emoji' => '🪨', 'rarity' => 'common'],
-            ['name' => 'Железная руда', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 3, 'description' => 'Тяжёлая железная руда.', 'emoji' => '⛏️', 'rarity' => 'uncommon'],
+            ['name' => 'Железная руда', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 3, 'description' => 'Тяжёлая железная руда.', 'emoji' => '/img/ores/iron_ore.png', 'rarity' => 'uncommon'],
             ['name' => 'Мифриловая руда', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 10, 'description' => 'Лёгкая и звонкая мифриловая руда.', 'emoji' => '💠', 'rarity' => 'rare'],
             ['name' => 'Кровавая руда', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 25, 'description' => 'Руда багрового цвета, словно пропитанная кровью.', 'emoji' => '🩸', 'rarity' => 'elite'],
             ['name' => 'Сумеречная руда', 'type' => 'material', 'stat' => '', 'value' => 1, 'price' => 60, 'description' => 'Руда с фиолетовым свечением сумерек.', 'emoji' => '🌌', 'rarity' => 'epic'],

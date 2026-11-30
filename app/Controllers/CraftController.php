@@ -27,6 +27,18 @@ class CraftController extends Game
                 'seconds_per_unit'     => 15,
                 'crafting_xp_per_unit' => 10,
             ],
+            'iron_ingot' => [
+                'slug'                 => 'iron_ingot',
+                'name'                 => 'Железный слиток',
+                'category'             => 'smelting',
+                'image'                => '/img/ores/iron_ingot.png',
+                'result_name'          => 'Железный слиток',
+                'ingredient'           => 'Железная руда',
+                'ingredient_img'       => '/img/ores/iron_ore.png',
+                'ore_per_unit'         => 5,
+                'seconds_per_unit'     => 20,
+                'crafting_xp_per_unit' => 14,
+            ],
         ];
     }
 
