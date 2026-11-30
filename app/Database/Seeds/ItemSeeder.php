@@ -11,23 +11,23 @@ class ItemSeeder extends Seeder
         // Идемпотентный сидер: НИКОГДА не очищает таблицу (нет emptyTable/TRUNCATE).
         $items = [
             // common
-            ['name' => 'Деревянный меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 3, 'price' => 50, 'description' => 'Простой, но надёжный меч.', 'emoji' => '🗡️', 'rarity' => 'common'],
+            ['name' => 'Деревянный меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 3, 'price' => 50, 'description' => 'Простой, но надёжный меч.', 'emoji' => '/img/weapons/wooden_sword.png', 'rarity' => 'common'],
             ['name' => 'Кожаная броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 3, 'price' => 60, 'description' => 'Лёгкая кожаная броня.', 'emoji' => '🥋', 'rarity' => 'common'],
             ['name' => 'Зелье здоровья', 'type' => 'consumable', 'stat' => 'hp', 'value' => 30, 'price' => 25, 'description' => 'Восстанавливает 30 HP.', 'emoji' => '/img/misc/health_potion.png', 'rarity' => 'common'],
             // uncommon
-            ['name' => 'Железный меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 14, 'price' => 200, 'description' => 'Кованый железный клинок.', 'emoji' => '⚔️', 'rarity' => 'uncommon'],
+            ['name' => 'Железный меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 14, 'price' => 200, 'description' => 'Кованый железный клинок.', 'emoji' => '/img/weapons/iron_sword.png', 'rarity' => 'uncommon'],
             ['name' => 'Стальная броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 12, 'price' => 220, 'description' => 'Тяжёлая стальная броня.', 'emoji' => '/img/armor/steel_armor.png', 'rarity' => 'uncommon'],
             ['name' => 'Зелье энергии', 'type' => 'consumable', 'stat' => 'energy', 'value' => 10, 'price' => 40, 'description' => 'Восстанавливает 10 энергии.', 'emoji' => '/img/misc/energy_potion.png', 'rarity' => 'uncommon'],
             // rare
-            ['name' => 'Мифриловый меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 38, 'price' => 500, 'description' => 'Лёгкий и острый мифриловый клинок.', 'emoji' => '🗡️', 'rarity' => 'rare'],
-            ['name' => 'Мифриловая броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 32, 'price' => 550, 'description' => 'Броня из звонкого мифрила.', 'emoji' => '🛡️', 'rarity' => 'rare'],
+            ['name' => 'Мифриловый меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 38, 'price' => 500, 'description' => 'Лёгкий и острый мифриловый клинок.', 'emoji' => '/img/weapons/mythril_sword.png', 'rarity' => 'rare'],
+            ['name' => 'Мифриловая броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 32, 'price' => 550, 'description' => 'Броня из звонкого мифрила.', 'emoji' => '/img/armor/mythril_armor.png', 'rarity' => 'rare'],
             ['name' => 'Большое зелье', 'type' => 'consumable', 'stat' => 'hp', 'value' => 60, 'price' => 120, 'description' => 'Восстанавливает 60 HP.', 'emoji' => '/img/misc/big_hp_potion.png', 'rarity' => 'rare'],
             // elite
             ['name' => 'Рунический меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 87, 'price' => 900, 'description' => 'Клинок, покрытый светящимися рунами.', 'emoji' => '🗡️', 'rarity' => 'elite'],
             ['name' => 'Руническая броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 74, 'price' => 950, 'description' => 'Доспех, усиленный древними рунами.', 'emoji' => '/img/armor/runic_armor.png', 'rarity' => 'elite'],
             // epic
             ['name' => 'Драконий меч', 'type' => 'weapon', 'stat' => 'attack', 'value' => 184, 'price' => 1500, 'description' => 'Клинок, выкованный из клыка дракона.', 'emoji' => '/img/weapons/dragon_sword.png', 'rarity' => 'epic'],
-            ['name' => 'Драконья броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 156, 'price' => 1600, 'description' => 'Чешуйчатая драконья броня.', 'emoji' => '🛡️', 'rarity' => 'epic'],
+            ['name' => 'Драконья броня', 'type' => 'armor', 'stat' => 'defense', 'value' => 156, 'price' => 1600, 'description' => 'Чешуйчатая драконья броня.', 'emoji' => '/img/armor/dragon_armor.png', 'rarity' => 'epic'],
             // legendary
             ['name' => 'Меч Богов', 'type' => 'weapon', 'stat' => 'attack', 'value' => 254, 'price' => 5000, 'description' => 'Легендарный клинок богов.', 'emoji' => '/img/weapons/god_sword.png', 'rarity' => 'legendary'],
             // Алиас: в старой БД этот предмет называется «Броня Богов» (миграция 000028),
@@ -38,7 +38,7 @@ class ItemSeeder extends Seeder
             ['name' => 'Доспех Света', 'type' => 'armor', 'stat' => 'defense', 'value' => 335, 'price' => 12000, 'description' => 'Священный доспех небесных воинов.', 'emoji' => '🛡️', 'rarity' => 'celestial'],
             // exotic
             ['name' => 'Клинок Бездны', 'type' => 'weapon', 'stat' => 'attack', 'value' => 544, 'price' => 30000, 'description' => 'Экзотический клинок из самой бездны.', 'emoji' => '/img/weapons/abyss_sword.png', 'rarity' => 'exotic'],
-            ['name' => 'Доспех Бездны', 'type' => 'armor', 'stat' => 'defense', 'value' => 463, 'price' => 30000, 'description' => 'Броня, выкованная в пустоте.', 'emoji' => '🛡️', 'rarity' => 'exotic'],
+            ['name' => 'Доспех Бездны', 'type' => 'armor', 'stat' => 'defense', 'value' => 463, 'price' => 30000, 'description' => 'Броня, выкованная в пустоте.', 'emoji' => '/img/armor/abyss_armor.png', 'rarity' => 'exotic'],
             // mythic
             ['name' => 'Клинок Хаоса', 'type' => 'weapon', 'stat' => 'attack', 'value' => 714, 'price' => 60000, 'description' => 'Мифический клинок, рожденный в хаосе.', 'emoji' => '/img/weapons/chaos_sword.png', 'rarity' => 'mythic'],
             ['name' => 'Доспех Хаоса', 'type' => 'armor', 'stat' => 'defense', 'value' => 607, 'price' => 60000, 'description' => 'Мифический доспех, не подвластный времени.', 'emoji' => '🛡️', 'rarity' => 'mythic'],
