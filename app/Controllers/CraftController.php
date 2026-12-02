@@ -9,7 +9,48 @@ class CraftController extends Game
 {
     private const MAX_QUANTITY = 100;
     private const REWARD_STEP_LEVELS = 5;
-    private const REWARD_DIAMONDS = 10;
+    private const MAX_REWARD_LEVEL = 100;
+
+    /** Пути к PNG-иконкам наград (ключи и изумруд). */
+    private const KEY_IMAGES = [
+        'bronze' => '/img/keys/bronze.png',
+        'silver' => '/img/keys/silver.png',
+        'gold'   => '/img/keys/gold.png',
+    ];
+
+    private const KEY_NAMES = [
+        'bronze' => 'Бронзовый ключ',
+        'silver' => 'Серебряный ключ',
+        'gold'   => 'Золотой ключ',
+    ];
+
+    /**
+     * Таблица наград навыка «Плавильня» (референс SimpleMMO, только изумруды и ключи;
+     * celestиal-материалы исключены). Награда выдаётся автоматически при переходе
+     * через порог уровня 5, 10, 15, ... 100.
+     */
+    private const REWARD_TABLE = [
+        5   => ['emeralds' => 0,  'bronze' => 2, 'silver' => 1, 'gold' => 0],
+        10  => ['emeralds' => 5,  'bronze' => 2, 'silver' => 0, 'gold' => 0],
+        15  => ['emeralds' => 10, 'bronze' => 1, 'silver' => 0, 'gold' => 0],
+        20  => ['emeralds' => 10, 'bronze' => 0, 'silver' => 2, 'gold' => 0],
+        25  => ['emeralds' => 5,  'bronze' => 0, 'silver' => 3, 'gold' => 0],
+        30  => ['emeralds' => 5,  'bronze' => 0, 'silver' => 1, 'gold' => 0],
+        35  => ['emeralds' => 5,  'bronze' => 0, 'silver' => 4, 'gold' => 0],
+        40  => ['emeralds' => 0,  'bronze' => 0, 'silver' => 0, 'gold' => 1],
+        45  => ['emeralds' => 5,  'bronze' => 0, 'silver' => 0, 'gold' => 1],
+        50  => ['emeralds' => 25, 'bronze' => 0, 'silver' => 0, 'gold' => 2],
+        55  => ['emeralds' => 5,  'bronze' => 0, 'silver' => 0, 'gold' => 1],
+        60  => ['emeralds' => 0,  'bronze' => 0, 'silver' => 3, 'gold' => 1],
+        65  => ['emeralds' => 10, 'bronze' => 0, 'silver' => 0, 'gold' => 0],
+        70  => ['emeralds' => 0,  'bronze' => 0, 'silver' => 0, 'gold' => 3],
+        75  => ['emeralds' => 0,  'bronze' => 0, 'silver' => 0, 'gold' => 4],
+        80  => ['emeralds' => 5,  'bronze' => 0, 'silver' => 3, 'gold' => 3],
+        85  => ['emeralds' => 5,  'bronze' => 0, 'silver' => 3, 'gold' => 3],
+        90  => ['emeralds' => 5,  'bronze' => 0, 'silver' => 0, 'gold' => 3],
+        95  => ['emeralds' => 10, 'bronze' => 0, 'silver' => 0, 'gold' => 5],
+        100 => ['emeralds' => 50, 'bronze' => 0, 'silver' => 0, 'gold' => 5],
+    ];
 
     /** Каталог рецептов (задел под будущие категории). */
     private function recipes(): array
@@ -194,6 +235,27 @@ class CraftController extends Game
             $levelsGained++;
         }
         $db->table('characters')->where('id', $row->id)->update(['crafting_level' => $craftLevel, 'crafting_xp' => $craftXp]);
+
+        // Награды за ВСЕ пройденные пороги (10, 15, ...) — в той же транзакции
+        // и под блокировкой строки персонажа, поэтому каждый порог выдаётся ровно один раз.
+        $rewardLevels = [];
+        $rewardPayout = ['emeralds' => 0, 'bronze' => 0, 'silver' => 0, 'gold' => 0];
+        $pending      = $this->pendingRewardLevels((int) $row->crafting_claimed_level, (string) ($row->craft_rewards_claimed ?? ''), $craftLevel);
+        if ($pending !== []) {
+            $rewardLevels = $pending;
+            $merged       = array_merge($pending, $this->claimedRewardLevels((int) $row->crafting_claimed_level, (string) ($row->craft_rewards_claimed ?? '')));
+            $rewardPayout = $this->rewardTotals($pending);
+
+            $db->table('characters')->where('id', $row->id)->update([
+                'diamonds'               => (int) $row->diamonds + $rewardPayout['emeralds'],
+                'bronze_keys'            => (int) ($row->bronze_keys ?? 0) + $rewardPayout['bronze'],
+                'silver_keys'            => (int) ($row->silver_keys ?? 0) + $rewardPayout['silver'],
+                'gold_keys'              => (int) ($row->gold_keys ?? 0) + $rewardPayout['gold'],
+                'crafting_claimed_level' => max((int) $row->crafting_claimed_level, max($pending)),
+                'craft_rewards_claimed'  => implode(',', $merged),
+            ]);
+        }
+
         $db->table('crafting_sessions')->where('id', $session->id)->update(['status' => 'claimed']);
 
         if ($db->transStatus() === false) {
@@ -210,6 +272,16 @@ class CraftController extends Game
         $image    = $recipes[$session->recipe_slug]['image'] ?? '/img/ores/copper_ingot.png';
         $this->logEvent((int) $row->id, 'craft', "Выплавлено: {$itemName} (+{$qty})", 'common', $image);
 
+        if ($rewardLevels !== []) {
+            $this->logEvent(
+                (int) $row->id,
+                'craft',
+                'Награда Плавильни (уровни ' . implode(', ', $rewardLevels) . '): ' . $this->rewardText($rewardPayout),
+                'rare',
+                '/img/misc/emerald.png'
+            );
+        }
+
         $fresh = (new CharacterModel())->find($character->id);
         return $this->response->setJSON([
             'success'           => true,
@@ -218,11 +290,18 @@ class CraftController extends Game
             'player_xp'         => (int) $session->player_xp_reward,
             'crafting_level_up' => $levelsGained > 0,
             'player_level_up'   => $newLevel > (int) $row->level,
+            'reward_levels'     => $rewardLevels,
+            'reward_message'    => $rewardLevels === [] ? '' : $this->rewardMessage($rewardLevels, $rewardPayout),
             'craft'             => $this->buildState($fresh),
             'state'             => $this->characterState($fresh),
         ]);
     }
 
+    /**
+     * POST /craft/claim-reward — забрать ещё не выданные награды за пройденные пороги.
+     * Фактически резервный путь: награды уже выдаются автоматически в `claim()`,
+     * но если игрок перескочил пороги раньше (или упал ответ), кнопка их доначислит.
+     */
     public function claimReward()
     {
         $character = $this->currentCharacter();
@@ -232,29 +311,46 @@ class CraftController extends Game
 
         $db = db_connect();
         $db->transBegin();
-        $row    = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [(int) $character->id])->getRow();
-        $target = $this->nextRewardLevel((int) $row->crafting_claimed_level);
-        if ((int) $row->crafting_level < $target) {
-            return $this->craftRollback($db, 'Награда ещё недоступна.');
+        $row = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [(int) $character->id])->getRow();
+
+        $claimed = (int) ($row->crafting_claimed_level ?? 0);
+        $state   = (string) ($row->craft_rewards_claimed ?? '');
+        $pending = $this->pendingRewardLevels($claimed, $state, (int) $row->crafting_level);
+        if ($pending === []) {
+            return $this->craftRollback($db, 'Наград больше нет — все пороги получены.');
         }
 
+        $payout = $this->rewardTotals($pending);
+        $merged = array_merge($pending, $this->claimedRewardLevels($claimed, $state));
+
         $db->table('characters')->where('id', $row->id)->update([
-            'diamonds'               => (int) $row->diamonds + self::REWARD_DIAMONDS,
-            'crafting_claimed_level' => $target,
+            'diamonds'               => (int) $row->diamonds + $payout['emeralds'],
+            'bronze_keys'            => (int) ($row->bronze_keys ?? 0) + $payout['bronze'],
+            'silver_keys'            => (int) ($row->silver_keys ?? 0) + $payout['silver'],
+            'gold_keys'              => (int) ($row->gold_keys ?? 0) + $payout['gold'],
+            'crafting_claimed_level' => max($claimed, max($pending)),
+            'craft_rewards_claimed'  => implode(',', $merged),
         ]);
         if ($db->transStatus() === false) {
             return $this->craftRollback($db, 'Не удалось выдать награду.', 500);
         }
         $db->transCommit();
 
-        $this->logEvent((int) $row->id, 'craft', "Награда Плавильни (уровень {$target}): +" . self::REWARD_DIAMONDS . ' изумрудов', 'rare', '/img/misc/emerald.png');
+        $this->logEvent(
+            (int) $row->id,
+            'craft',
+            'Награда Плавильни (уровни ' . implode(', ', $pending) . '): ' . $this->rewardText($payout),
+            'rare',
+            '/img/misc/emerald.png'
+        );
 
         $fresh = (new CharacterModel())->find($character->id);
         return $this->response->setJSON([
-            'success' => true,
-            'message' => 'Получено ' . self::REWARD_DIAMONDS . ' изумрудов.',
-            'craft'   => $this->buildState($fresh),
-            'state'   => $this->characterState($fresh),
+            'success'        => true,
+            'message'        => $this->rewardMessage($pending, $payout),
+            'reward_levels'  => $pending,
+            'craft'          => $this->buildState($fresh),
+            'state'          => $this->characterState($fresh),
         ]);
     }
     private function buildState($character): array
@@ -297,7 +393,46 @@ class CraftController extends Game
             $materialList[] = ['id' => (int) $m->id, 'name' => $m->name, 'image' => $m->image, 'quantity' => (int) $m->quantity];
         }
 
-        $rewardLvl = $this->nextRewardLevel((int) ($character->crafting_claimed_level ?? 0));
+        $claimedLevel = (int) ($character->crafting_claimed_level ?? 0);
+        $claimedState = (string) ($character->craft_rewards_claimed ?? '');
+        $claimedList  = $this->claimedRewardLevels($claimedLevel, $claimedState);
+        $rewardLvl    = $this->nextRewardLevel($claimedLevel, $claimedState);
+
+        // Полная сетка наград 5..100 для модалки «Награды за уровни».
+        $milestones = [];
+        foreach (self::REWARD_TABLE as $lvl => $row) {
+            $items = [];
+            if ($row['emeralds'] > 0) {
+                $items[] = [
+                    'key'      => 'emerald',
+                    'name'     => 'Изумруд',
+                    'image'    => '/img/misc/emerald.png',
+                    'quantity' => $row['emeralds'],
+                    'link'     => '',
+                    'tone'     => 'emerald',
+                ];
+            }
+            foreach (['bronze', 'silver', 'gold'] as $keyType) {
+                if ($row[$keyType] > 0) {
+                    $items[] = [
+                        'key'      => $keyType,
+                        'name'     => self::KEY_NAMES[$keyType],
+                        'image'    => self::KEY_IMAGES[$keyType],
+                        'quantity' => $row[$keyType],
+                        'link'     => '',
+                        'tone'     => $keyType,
+                    ];
+                }
+            }
+            $milestones[] = [
+                'level'      => (int) $lvl,
+                'items'      => $items,
+                'text'       => $this->rewardText($row),
+                'claimed'    => in_array((int) $lvl, $claimedList, true),
+                'reached'    => $level >= (int) $lvl,
+                'is_next'    => $rewardLvl === (int) $lvl,
+            ];
+        }
 
         $totals = $db->query("SELECT recipe_slug, SUM(quantity) AS qty FROM crafting_sessions WHERE character_id = ? AND status = 'claimed' GROUP BY recipe_slug", [(int) $character->id])->getResult();
         $ingots = 0;
@@ -309,6 +444,8 @@ class CraftController extends Game
             }
         }
 
+        $pendingRewards = $this->pendingRewardLevels($claimedLevel, $claimedState, $level);
+
         return [
             'level'        => $level,
             'xp'           => $xp,
@@ -316,11 +453,19 @@ class CraftController extends Game
             'energy'       => (int) $character->energy,
             'max_energy'   => (int) $character->max_energy,
             'player_level' => (int) $character->level,
+            'keys'         => [
+                'bronze' => (int) ($character->bronze_keys ?? 0),
+                'silver' => (int) ($character->silver_keys ?? 0),
+                'gold'   => (int) ($character->gold_keys ?? 0),
+            ],
             'reward'       => [
                 'level'     => $rewardLvl,
-                'diamonds'  => self::REWARD_DIAMONDS,
-                'can_claim' => $level >= $rewardLvl,
+                'diamonds'  => $rewardLvl > 0 ? (int) self::REWARD_TABLE[$rewardLvl]['emeralds'] : 0,
+                'can_claim' => $pendingRewards !== [],
+                'pending'   => $pendingRewards,
             ],
+            'milestones'   => $milestones,
+            'claimed_count' => count($claimedList),
             'stats'        => ['ingots' => $ingots, 'items' => $items],
             'active'       => $active,
             'materials'    => $materialList,
@@ -335,10 +480,134 @@ class CraftController extends Game
         return 50 + ($level - 1) * 25;
     }
 
-    /** Ближайший не забранный порог награды (5, 10, 15, ...). */
-    private function nextRewardLevel(int $claimedLevel): int
+    /** Ближайший не полученный порог награды (5, 10, 15, ... 100); 0 — все пороги закрыты. */
+    private function nextRewardLevel(int $claimedLevel, string $state = ''): int
     {
-        return (intdiv($claimedLevel, self::REWARD_STEP_LEVELS) + 1) * self::REWARD_STEP_LEVELS;
+        $done = array_flip($this->claimedRewardLevels($claimedLevel, $state));
+        foreach (array_keys(self::REWARD_TABLE) as $level) {
+            if (! isset($done[$level])) {
+                return (int) $level;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Пороги (5..100), которые ещё НЕ выданы при текущем уровне навыка.
+     * Учитывает и маркер `crafting_claimed_level` (всё до него — получено),
+     * и журнал `craft_rewards_claimed` (точечные выдачи), поэтому каждый
+     * порог выплачивается ровно один раз даже при прыжке через несколько уровней.
+     *
+     * @return int[]
+     */
+    private function pendingRewardLevels(int $claimedLevel, string $state, int $craftingLevel): array
+    {
+        $done    = array_flip($this->claimedRewardLevels($claimedLevel, $state));
+        $pending = [];
+        foreach (array_keys(self::REWARD_TABLE) as $level) {
+            $level = (int) $level;
+            if ($level <= $craftingLevel && $level <= self::MAX_REWARD_LEVEL && ! isset($done[$level])) {
+                $pending[] = $level;
+            }
+        }
+
+        return $pending;
+    }
+
+    /**
+     * Уже выданные пороги: всё, что <= crafting_claimed_level, плюс журнал
+     * `craft_rewards_claimed` (CSV, например "10,15,20"). Возвращает уникальный отсортированный список.
+     *
+     * @return int[]
+     */
+    private function claimedRewardLevels(int $claimedLevel, string $state): array
+    {
+        $levels = [];
+        foreach (explode(',', $state) as $part) {
+            $level = (int) trim($part);
+            if ($level > 0) {
+                $levels[$level] = true;
+            }
+        }
+        foreach (array_keys(self::REWARD_TABLE) as $level) {
+            if ((int) $level <= $claimedLevel) {
+                $levels[(int) $level] = true;
+            }
+        }
+
+        $list = array_keys($levels);
+        sort($list);
+
+        return $list;
+    }
+
+    /** Суммарная награда за набор порогов. */
+    private function rewardTotals(array $levels): array
+    {
+        $total = ['emeralds' => 0, 'bronze' => 0, 'silver' => 0, 'gold' => 0];
+        foreach ($levels as $level) {
+            $reward = self::REWARD_TABLE[(int) $level] ?? null;
+            if ($reward === null) {
+                continue;
+            }
+            foreach ($total as $key => $_) {
+                $total[$key] += (int) ($reward[$key] ?? 0);
+            }
+        }
+
+        return $total;
+    }
+
+    /** Человекочитаемый список награды: «5 изумрудов, 2 бронзовых ключа». */
+    private function rewardText(array $payout): string
+    {
+        $parts = [];
+        if ($payout['emeralds'] > 0) {
+            $parts[] = $payout['emeralds'] . ' ' . $this->plural($payout['emeralds'], 'изумруд', 'изумруда', 'изумрудов');
+        }
+        // «Бронзовый ключ» в сочетании с числом всегда в родительном падеже: бронзовый → бронзовых.
+        $keys = [
+            'bronze' => ['бронзовый', 'бронзовых'],
+            'silver' => ['серебряный', 'серебряных'],
+            'gold'   => ['золотой', 'золотых'],
+        ];
+        foreach ($keys as $key => [$one, $many]) {
+            $count = (int) $payout[$key];
+            if ($count > 0) {
+                $form = $count % 10 === 1 && $count % 100 !== 11 ? $one : $many;
+                $parts[] = $count . ' ' . $form . ' ' . $this->plural($count, 'ключ', 'ключа', 'ключей');
+            }
+        }
+
+        return $parts === [] ? 'без награды' : implode(', ', $parts);
+    }
+
+    /** Текст уведомления при повышении уровня: «Награда за уровни 10, 15: 10 изумрудов, 2 бронзовых ключа». */
+    private function rewardMessage(array $levels, array $payout): string
+    {
+        $count = count($levels);
+        $title = $count === 1 ? 'Награда за уровень ' . $levels[0] : 'Награда за уровни ' . implode(', ', $levels);
+
+        return $title . ': ' . $this->rewardText($payout) . '.';
+    }
+
+    /** Склонение существительного по числу. */
+    private function plural(int $n, string $one, string $few, string $many): string
+    {
+        $mod100 = $n % 100;
+        $mod10  = $n % 10;
+        if ($mod100 >= 11 && $mod100 <= 14) {
+            return $many;
+        }
+        if ($mod10 === 1) {
+            return $one;
+        }
+        if ($mod10 >= 2 && $mod10 <= 4) {
+            return $few;
+        }
+
+        return $many;
     }
 
     private function craftError(string $message, int $status = 200)

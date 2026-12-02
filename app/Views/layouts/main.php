@@ -58,6 +58,23 @@
     /* Утилита для внутренних скролл-областей (сайдбар) */
     .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
+    /* Фолбэк для списка наград Плавильни: тонкий тёмный скроллбар вместо белой полосы */
+    .rewards-modal-scroll { scrollbar-color: #404040 #141414; }
+    .rewards-modal-scroll::-webkit-scrollbar { width: 6px; }
+    .rewards-modal-scroll::-webkit-scrollbar-track { background: #141414; }
+    .rewards-modal-scroll::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; }
+    /* Тонкий скроллбар горизонтальных таблиц (рынок) — только для узких экранов */
+    .market-scroll { scrollbar-width: thin; scrollbar-color: #475569 #0f172a; }
+    .market-scroll::-webkit-scrollbar { height: 6px; }
+    .market-scroll::-webkit-scrollbar-track { background: #0f172a; border-radius: 9999px; }
+    .market-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 9999px; }
+    .market-scroll::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    @media (min-width: 1024px) {
+        .market-scroll { scrollbar-width: none; }
+        .market-scroll::-webkit-scrollbar { display: none; }
+    }
+    /* Двухколоночные страницы рынка (фильтры + таблица) шире обычного контента */
+    .main-content:has(.market-wide) { max-width: 80rem; }
     /* Развёрнутый сайдбар: убираем Diamond Store/Support, остаётся Travel + Community */
     @media (min-width: 768px) and (max-width: 1399px) {
         body.sidebar-wide .extra-link { display: none; }
@@ -445,6 +462,10 @@
                         <a href="/game/shop" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white">
                             <img src="/img/misc/shop.png" class="w-5 h-5 object-contain shrink-0" alt=""> Магазин
                         </a>
+                        <?php $marketActive = str_starts_with(trim(uri_string(), '/'), 'market'); ?>
+                        <a href="/market" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 hover:text-white <?= $marketActive ? 'bg-slate-700 text-white' : 'text-slate-300' ?>">
+                            <?= game_icon('/img/misc/coin.png', 'h-5 w-5') ?> Рынок игроков
+                        </a>
                         <a href="/game/chests" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white">
                             <img src="/img/misc/chest.png" class="w-5 h-5 object-contain shrink-0" alt=""> Сундуки
                         </a>
@@ -480,7 +501,7 @@
             </div>
         </header>
 
-        <main class="px-4 py-6 w-full flex-1 max-w-4xl mx-auto">
+        <main class="main-content px-4 py-6 w-full flex-1 max-w-4xl mx-auto">
             <?php foreach (['success', 'error', 'info'] as $flashType): ?>
                 <?php $flashMsg = session()->getFlashdata($flashType); ?>
                 <?php if ($flashMsg): ?>

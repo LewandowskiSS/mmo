@@ -63,17 +63,40 @@ window.__CRAFT_SEED__ = <?= json_encode($initial, JSON_UNESCAPED_UNICODE | JSON_
                 </div>
             </div>
 
-            <!-- Награды -->
+            <!-- Награды за уровни -->
             <div class="bg-neutral-900/90 border border-neutral-800 rounded-xl p-4">
-                <div class="text-sm font-semibold text-neutral-200 mb-3" x-text="'Награды (Уровень ' + reward.level + ')'"></div>
-                <div class="flex items-center gap-2 mb-3">
-                    <img src="/img/misc/emerald.png" class="w-5 h-5 object-contain" alt="">
-                    <span class="text-sm text-neutral-200 font-semibold" x-text="reward.diamonds + ' изумрудов'"></span>
+                <div class="flex items-center justify-between mb-3">
+                    <div class="text-sm font-semibold text-neutral-200">Награды за уровни</div>
+                    <span class="text-[11px] font-semibold text-neutral-400" x-text="claimedCount + ' / ' + milestones.length"></span>
                 </div>
-                <button type="button" @click="claimReward()"
-                    :disabled="busy || !reward.can_claim"
-                    class="w-full py-2 rounded-lg text-sm font-semibold transition-colors bg-[#f8b896] hover:bg-[#f5a67c] text-neutral-900 disabled:opacity-40 disabled:cursor-not-allowed">
-                    <span x-text="reward.can_claim ? 'Получить награду' : 'Достигните Уровень ' + reward.level"></span>
+
+                <!-- Прогресс наград -->
+                <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden mb-3">
+                    <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" :style="'width:' + rewardPercent() + '%'"></div>
+                </div>
+
+                <!-- Ближайший порог -->
+                <template x-if="nextMilestone()">
+                    <div class="mb-3">
+                        <div class="text-xs text-neutral-400 mb-2" x-text="'Ближайшая награда · Уровень ' + nextMilestone().level"></div>
+                        <div class="space-y-1.5">
+                            <template x-for="it in nextMilestone().items" :key="it.key">
+                                <div class="flex items-center gap-2">
+                                    <img :src="it.image" class="w-5 h-5 object-contain shrink-0" alt="">
+                                    <span class="text-sm text-neutral-200" x-text="it.name"></span>
+                                    <span class="ml-auto text-sm font-semibold text-neutral-100" x-text="'×' + it.quantity"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+                <template x-if="!nextMilestone()">
+                    <div class="mb-3 text-xs text-emerald-300">Все награды до 100 уровня получены.</div>
+                </template>
+
+                <button type="button" @click="rewardsModal = true"
+                    class="w-full py-2 rounded-lg text-sm font-semibold transition-colors bg-neutral-800 hover:bg-neutral-700 text-neutral-100 border border-neutral-700">
+                    Награды за уровни
                 </button>
             </div>
 
@@ -224,6 +247,68 @@ window.__CRAFT_SEED__ = <?= json_encode($initial, JSON_UNESCAPED_UNICODE | JSON_
             </div>
         </div>
     </div>
+    <!-- Модалка 3: Награды за уровни -->
+    <div x-show="rewardsModal" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 overflow-y-auto" @keydown.escape.window="rewardsModal = false">
+        <div class="relative w-full max-w-lg bg-[#141414] border border-neutral-800 rounded-xl p-5 my-auto">
+            <button type="button" @click="rewardsModal = false" class="absolute top-3 right-3 text-neutral-400 hover:text-white text-xl leading-none">&times;</button>
+            <h2 class="text-lg font-bold text-white">Награды за уровни</h2>
+            <p class="text-xs text-neutral-500 mb-4" x-text="'Награды выдаются автоматически при достижении уровня навыка · получено ' + claimedCount + ' из ' + milestones.length"></p>
+
+            <div class="no-scrollbar rewards-modal-scroll max-h-[26rem] overflow-y-auto -mx-1 px-1">
+                <template x-for="m in milestones" :key="m.level">
+                    <div class="flex items-start gap-3 py-3 border-b border-neutral-800 last:border-b-0 px-1 rounded-lg"
+                        :class="m.is_next ? 'bg-emerald-500/5' : ''">
+                        <!-- Уровень -->
+                        <div class="w-12 shrink-0">
+                            <div class="text-[10px] uppercase tracking-wider text-neutral-500">Уровень</div>
+                            <div class="text-lg font-bold leading-none" :class="m.claimed ? 'text-emerald-300' : (m.reached ? 'text-neutral-200' : 'text-neutral-500')" x-text="m.level"></div>
+                        </div>
+                        <!-- Награды -->
+                        <div class="flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <template x-for="it in m.items" :key="it.key">
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <img :src="it.image" class="w-5 h-5 object-contain shrink-0" alt="">
+                                        <span class="text-sm font-semibold" :class="m.claimed ? 'text-neutral-400' : 'text-neutral-100'" x-text="'×' + it.quantity"></span>
+                                        <template x-if="it.link">
+                                            <a :href="it.link" class="text-sm transition-colors hover:underline"
+                                                :class="m.claimed ? 'text-neutral-500' : (it.tone === 'emerald' ? 'text-emerald-300' : (it.tone === 'bronze' ? 'text-amber-600' : (it.tone === 'silver' ? 'text-slate-300' : 'text-yellow-300')))"
+                                                x-text="it.name"></a>
+                                        </template>
+                                        <template x-if="!it.link">
+                                            <span class="text-sm"
+                                                :class="m.claimed ? 'text-neutral-500' : (it.tone === 'emerald' ? 'text-emerald-300' : (it.tone === 'bronze' ? 'text-amber-600' : (it.tone === 'silver' ? 'text-slate-300' : 'text-yellow-300')))"
+                                                x-text="it.name"></span>
+                                        </template>
+                                    </span>
+                                </template>
+                            </div>
+                        </div>
+                        <!-- Статус -->
+                        <div class="shrink-0 flex items-center gap-1.5 self-center">
+                            <template x-if="m.claimed">
+                                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-md px-2 py-0.5">
+                                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                    Получено
+                                </span>
+                            </template>
+                            <template x-if="!m.claimed && m.is_next">
+                                <span class="text-[11px] font-semibold text-neutral-300 bg-neutral-800 border border-neutral-700 rounded-md px-2 py-0.5">Следующая</span>
+                            </template>
+                            <template x-if="!m.claimed && !m.is_next">
+                                <span class="text-[11px] font-semibold text-neutral-600 bg-neutral-900 border border-neutral-800 rounded-md px-2 py-0.5" x-text="m.reached ? 'Перенесено' : 'Ур. ' + m.level"></span>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <div class="mt-4">
+                <button type="button" @click="rewardsModal = false"
+                    class="w-full py-2 rounded-lg bg-[#f8b896] hover:bg-[#f5a67c] text-neutral-900 font-semibold transition-colors">Закрыть</button>
+            </div>
+        </div>
+    </div>
 </div>
 <script>
 document.addEventListener('alpine:init', () => {
@@ -231,12 +316,13 @@ document.addEventListener('alpine:init', () => {
         const seed = window.__CRAFT_SEED__ || {};
         return {
         level: seed.level || 1, xp: seed.xp || 0, xpNeeded: seed.xp_needed || 50,
-        energy: seed.energy || 0, reward: seed.reward || { level: 5, diamonds: 10, can_claim: false },
+        energy: seed.energy || 0, reward: seed.reward || { level: 5, diamonds: 0, can_claim: false, pending: [] },
+        milestones: seed.milestones || [], claimedCount: seed.claimed_count || 0,
         stats: seed.stats || { ingots: 0, items: 0 },
         recipes: seed.recipes || [], materials: seed.materials || [],
         playerXpPerUnit: seed.player_xp_per_unit || 0, maxQty: seed.max_quantity || 1,
         active: null, deadline: 0, now: Date.now(), timer: null,
-        recipeModal: false, recipeDropdown: false, matModal: false,
+        recipeModal: false, recipeDropdown: false, matModal: false, rewardsModal: false,
         recipeSlug: (seed.recipes && seed.recipes[0]) ? seed.recipes[0].slug : '', qty: 1, chosenOre: 0, draft: {},
         busy: false, notice: null,
 
@@ -249,8 +335,19 @@ document.addEventListener('alpine:init', () => {
             this.level = c.level; this.xp = c.xp; this.xpNeeded = c.xp_needed;
             this.energy = c.energy; this.reward = c.reward; this.stats = c.stats;
             this.materials = c.materials; this.playerXpPerUnit = c.player_xp_per_unit;
+            this.milestones = c.milestones || this.milestones;
+            this.claimedCount = c.claimed_count || 0;
             this.active = c.active;
             this.deadline = c.active ? Date.now() + c.active.remaining * 1000 : 0;
+        },
+
+        nextMilestone() {
+            return this.milestones.find(m => !m.claimed && m.level > this.level)
+                || this.milestones.find(m => !m.claimed)
+                || null;
+        },
+        rewardPercent() {
+            return Math.round(this.claimedCount / Math.max(1, this.milestones.length) * 100);
         },
 
         recipe() { return this.recipes.find(r => r.slug === this.recipeSlug) || this.recipes[0]; },
@@ -350,6 +447,7 @@ document.addEventListener('alpine:init', () => {
                 this.applyCraft(data.craft);
                 Game.updateState(data.state);
                 if (data.crafting_level_up) Game.toast('Уровень плавки повышен!', 'success');
+                if (data.reward_message) Game.toast(data.reward_message, 'success');
             } catch (e) { Game.toast('Ошибка соединения', 'error'); }
             finally { this.busy = false; }
         },

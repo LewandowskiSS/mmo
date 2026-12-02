@@ -16,10 +16,11 @@ class CharacterModel extends Model
         'stat_points', 'allocated_attack', 'allocated_defense', 'bonus_attack', 'bonus_defense',
         'energy', 'max_energy', 'last_energy_at', 'last_hp_at', 'last_step_at',
         'bronze_keys', 'silver_keys', 'gold_keys', 'diamonds', 'bank_balance',
+        'invested_gold', 'last_interest_at', 'auto_invest_percent',
         'steps_total', 'npc_kills', 'boss_kills', 'quests_done', 'player_kills', 'chests_opened',
         'heal_count', 'heal_last_date', 'healer_intro_seen',
         'location_id',
         'mining_level', 'mining_xp',
-        'crafting_level', 'crafting_xp', 'crafting_claimed_level',
+        'crafting_level', 'crafting_xp', 'crafting_claimed_level', 'craft_rewards_claimed',
     ];
 }
