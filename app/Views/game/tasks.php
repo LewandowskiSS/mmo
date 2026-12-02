@@ -299,7 +299,7 @@ function tasks(seed, resetIn) {
             try {
                 const data = await Game.post('/game/claimMilestone', { percent: m.percent, period: period });
                 if (data.success) {
-                    Swal.fire({ icon: 'success', title: 'Награда получена!', html: data.message, confirmButtonColor: '#10b981' });
+                    Swal.fire({ icon: 'success', title: 'Награда получена!', html: data.html || data.message, confirmButtonColor: '#10b981' });
                     await this.reloadState();
                 } else {
                     Game.toast(data.message, 'error');

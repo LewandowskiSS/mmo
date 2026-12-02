@@ -114,7 +114,11 @@ class BattleController extends Game
             $monsterHp = 0;
             $xp        = $this->monsterXp((int) $battle->monster_level);
             $gold      = $this->monsterGold((int) $battle->monster_level);
-            $newLevel  = $this->grantRewards($character, $xp, $gold);
+            // Авто-инвест: часть золота с боя сразу уходит на инвестиционный вклад,
+            // остаток награды зачисляет grantRewards() в кошелёк.
+            $autoInvest = $this->autoInvestGold($character, (int) $gold);
+            $walletGold = $gold - $autoInvest;
+            $newLevel  = $this->grantRewards($character, $xp, $walletGold);
             $this->logBattle($character->id, (int) $battle->monster_id, 'win', $xp, $gold);
             $this->logEvent($character->id, 'battle', "Победа над {$battle->monster_name}", null, $battle->monster_emoji);
             $this->progressTask($character->id, 'kill');
@@ -131,6 +135,9 @@ class BattleController extends Game
             ]);
 
             $msg = "Победа! Ты одолел {$battle->monster_name}. +{$xp} XP, +{$gold} золота.";
+            if ($autoInvest > 0) {
+                $msg .= " (вклад: +{$autoInvest})";
+            }
             if ($newLevel > (int) $character->level) {
                 $msg .= " 🎉 Уровень повышен до {$newLevel}!";
             }
@@ -145,6 +152,7 @@ class BattleController extends Game
                 'message'                 => $msg,
                 'xp'                      => $xp,
                 'gold'                    => $gold,
+                'auto_invest'             => $autoInvest,
                 'drop'                    => $drop,
                 'monster_hp'              => 0,
                 'generate_cost'           => $cost,

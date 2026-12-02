@@ -7,6 +7,7 @@ use App\Libraries\LootGenerator;
 use App\Models\BattleLogModel;
 use App\Models\CharacterModel;
 use App\Models\BankTransactionModel;
+use App\Models\BankInvestmentHistoryModel;
 use App\Models\BattleSessionModel;
 use App\Models\CharacterTaskModel;
 use App\Models\ChestModel;
@@ -26,8 +27,18 @@ class Game extends BaseController
     private const ENERGY_REGEN_SECONDS = 180;
     private const HP_REGEN_SECONDS = 180;
     private const INVENTORY_CAPACITY = 10000;
+    // Предметов сумки на одну страницу инвентаря.
+    protected const INVENTORY_PER_PAGE = 25;
     // Свободных очков характеристик за каждый новый уровень.
     protected const STAT_POINTS_PER_LEVEL = 4;
+    // Инвестиционный вклад: ставка 5% за каждые полные 24 часа и лимит вклада.
+    protected const INVESTMENT_RATE = 0.05;
+    protected const INTEREST_PERIOD_SECONDS = 86400;
+    public const MAX_INVESTMENT = 1000000;
+    // Авто-инвестирование добычи золота: допустимые проценты отчислений.
+    public const AUTO_INVEST_PERCENTS = [0, 5, 10, 20];
+    // Допустимые масштабы графика динамики вклада.
+    public const INVESTMENT_CHART_PERIODS = ['24h', '7d', 'all'];
     /** ID предмета «Медная руда» в items — определяется по названию и типу. */
     private function copperOreItemId(): int
     {
@@ -377,6 +388,130 @@ class Game extends BaseController
             return redirect()->to('/login');
         }
 
+        $data = $this->inventoryData($character);
+
+        return view('game/inventory', $data + [
+            'character'     => $character,
+            'equippedItems' => $data['equippedItems'],
+            'limit'         => self::INVENTORY_CAPACITY,
+        ]);
+    }
+
+    /**
+     * JSON-эндпоинт инвентаря: GET /game/inventoryItems?page=N (+ фильтры и сортировка).
+     * Список предметов сумки с учётом фильтров, 25 штук на страницу.
+     */
+    public function inventoryItems()
+    {
+        $character = $this->currentCharacter();
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        $data = $this->inventoryData($character);
+
+        return $this->response->setJSON([
+            'success'     => true,
+            'items'       => $data['items'],
+            'page'        => $data['page'],
+            'per_page'    => self::INVENTORY_PER_PAGE,
+            'total_items' => $data['total'],
+            'total_pages' => $data['totalPages'],
+            'from'        => $data['from'],
+            'to'          => $data['to'],
+            'used'        => $data['used'],
+            'filters'     => [
+                'item_name' => $data['filterName'],
+                'rarities'  => $data['filterRarities'],
+                'types'     => $data['filterTypes'],
+                'level_min' => $data['filterLevelMin'],
+                'level_max' => $data['filterLevelMax'],
+                'level_available' => $data['filterLevelAvailable'],
+                'order_col' => $data['order_col'],
+                'order'     => $data['order'],
+            ],
+        ]);
+    }
+
+    /**
+     * Сериализация строки инвентаря для вьюхи и JSON `/game/inventoryItems`.
+     * Возвращает РОВНО тот же набор полей, что отдаёт `window.__INV_SEED__`
+     * (icon/typeName/rarityClass/rolled_value/quantity числом и т.д.), иначе
+     * после AJAX-обновления Alpine рендерит сырые пути вместо `<img>`,
+     * теряет колонку «Тип» и кнопки действий.
+     *
+     * @return array<string,mixed>
+     */
+    protected function inventoryItemPayload(object $it, int $characterLevel): array
+    {
+        $rarityColorMap = [
+            'common'    => 'rarity-common',
+            'uncommon'  => 'rarity-uncommon',
+            'rare'      => 'rarity-rare',
+            'elite'     => 'rarity-elite',
+            'epic'      => 'rarity-epic',
+            'legendary' => 'rarity-legendary',
+            'celestial' => 'rarity-celestial',
+            'exotic'    => 'rarity-exotic',
+            'mythic'    => 'rarity-mythic',
+            'ancient'   => 'rarity-ancient-textured',
+        ];
+        $rarityHex = [
+            'common'    => '#cbd5e1',
+            'uncommon'  => '#86efac',
+            'rare'      => '#7dd3fc',
+            'elite'     => '#9146ff',
+            'epic'      => '#ff69ff',
+            'legendary' => '#fbbf24',
+            'celestial' => '#b1eb34',
+            'exotic'    => '#b1eb34',
+            'mythic'    => '#ff9e00',
+            'ancient'   => '#ff007b',
+        ];
+
+        $type      = (string) $it->type;
+        $rarity    = (string) ($it->rarity ?: 'common');
+        $itemLevel = (int) ($it->item_level ?? 0) ?: (int) ($it->required_level ?? 0);
+        $iconSrc   = (string) game_icon_src((string) $it->emoji, $type);
+        // Материалы без собственной PNG-иконки — общая иконка руды.
+        if ($iconSrc === '' && $type === 'material') {
+            $iconSrc = '/img/ores/copper_ore.png';
+        }
+
+        return [
+            'inv_id'       => (int) $it->inv_id,
+            'item_id'      => (int) $it->item_id,
+            'name'         => (string) $it->name,
+            'type'         => $type,
+            'typeName'     => ItemModel::TYPE_NAMES[$type] ?? $type,
+            'stat'         => (string) ($it->stat ?? ''),
+            'value'        => (int) $it->value,
+            'rolled_value' => (int) ($it->rolled_value ?? 0) ?: (int) $it->value,
+            'price'        => (int) ($it->price ?? 0),
+            'description'  => (string) ($it->description ?? ''),
+            'quantity'     => (int) $it->quantity,
+            'equipped'     => (int) $it->equipped,
+            'is_locked'    => (int) ($it->is_locked ?? 0),
+            'item_level'   => $itemLevel,
+            'levelLow'     => $itemLevel > 0 && $characterLevel < $itemLevel,
+            'rarity'       => $rarity,
+            'rarityClass'  => $rarityColorMap[$rarity] ?? 'text-slate-300',
+            'rarityHex'    => $rarityHex[$rarity] ?? '#cbd5e1',
+            'emoji'        => (string) $it->emoji,
+            'icon'         => $iconSrc,
+            'cmp'          => $it->cmp ?? null,
+        ];
+    }
+
+    /**
+     * Данные инвентаря (сумка) с пагинацией 25/страницу и учётом фильтров.
+     * Выборка всегда привязана к character_id из сессии.
+     *
+     * @return array<string,mixed>
+     */
+    protected function inventoryData(object $character): array
+    {
+        $characterLevel = (int) ($character->level ?? 1);
         $orderCol = (string) ($this->request->getGet('order_col') ?: '');
         $order    = strtolower((string) ($this->request->getGet('order') ?: 'asc')) === 'desc' ? 'desc' : 'asc';
         $filterName = trim((string) ($this->request->getGet('item_name') ?? ''));
@@ -427,19 +562,20 @@ class Game extends BaseController
         $orderSql = $sortMap[$orderCol] ?? 'inventory.id';
 
         // Пагинация: 25 предметов на страницу (сумка — без надетых)
-        $perPage = 25;
+        $perPage = self::INVENTORY_PER_PAGE;
         $totalQuery = (new InventoryModel())
             ->join('items', 'items.id = inventory.item_id')
             ->where('character_id', $character->id)
             ->where('inventory.equipped', 0);
         $total = $applyInventoryFilters($totalQuery)->countAllResults();
         $totalPages = max(1, (int) ceil($total / $perPage));
-        $page       = max(1, (int) ($this->request->getGet('page') ?: 1));
+        $page       = (int) ($this->request->getGet('page') ?: 1);
+        $page       = $page > 0 ? min($page, 10000) : 1;
         $page       = min($page, $totalPages);
         $offset     = ($page - 1) * $perPage;
 
         $itemsQuery = (new InventoryModel())
-            ->select('inventory.id AS inv_id, inventory.quantity, inventory.equipped, inventory.item_level, inventory.rolled_value, items.id AS item_id, items.name, items.type, items.stat, items.value, items.price, items.description, items.emoji, items.rarity, items.required_level')
+            ->select('inventory.id AS inv_id, inventory.quantity, inventory.equipped, inventory.is_locked, inventory.item_level, inventory.rolled_value, items.id AS item_id, items.name, items.type, items.stat, items.value, items.price, items.description, items.emoji, items.rarity, items.required_level')
             ->join('items', 'items.id = inventory.item_id')
             ->where('inventory.character_id', $character->id)
             ->where('inventory.equipped', 0);
@@ -507,25 +643,26 @@ class Game extends BaseController
             $counts[$r->rarity] = ($counts[$r->rarity] ?? 0) + 1;
         }
 
-        return view('game/inventory', [
-            'character'     => $character,
-            'items'         => $items,
+        return [
+            'items'         => array_map(fn ($it) => $this->inventoryItemPayload($it, $characterLevel), $items),
             'equippedItems' => $equippedItems,
             'counts'        => $counts,
             'order_col'     => $orderCol,
             'order'         => $order,
             'page'          => $page,
+            'perPage'       => $perPage,
             'total'         => $total,
             'totalPages'    => $totalPages,
+            'from'          => $total > 0 ? $offset + 1 : 0,
+            'to'            => min($offset + $perPage, (int) $total),
             'used'          => $used,
-            'limit'         => self::INVENTORY_CAPACITY,
             'filterName'    => $filterName,
             'filterRarities'=> $filterRarities,
             'filterTypes'   => $filterTypes,
             'filterLevelMin'=> $filterLevelMin,
             'filterLevelMax'=> $filterLevelMax,
             'filterLevelAvailable' => $filterLevelAvailable,
-        ]);
+        ];
     }
 
     public function storage()
@@ -902,6 +1039,10 @@ class Game extends BaseController
             return $this->response->setJSON(['success' => false, 'message' => 'Сначала сними предмет']);
         }
 
+        if ((int) ($inv->is_locked ?? 0) === 1) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Предмет заблокирован — снимите блокировку']);
+        }
+
         $item = (new ItemModel())->find($inv->item_id);
         if (! $item) {
             return $this->response->setJSON(['success' => false, 'message' => 'Предмет не найден']);
@@ -930,6 +1071,62 @@ class Game extends BaseController
         ]);
     }
 
+    /**
+     * POST /inventory/toggle-lock — переключить блокировку предмета в сумке.
+     * Заблокированный предмет нельзя быстро продать NPC, выставить на рынок
+     * или переместить. Операция атомарна и привязана к character_id из сессии.
+     */
+    public function toggleLock()
+    {
+        $character = $this->currentCharacter();
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        $invId = (int) $this->request->getPost('inv_id');
+        if ($invId <= 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Некорректный предмет']);
+        }
+
+        $db = db_connect();
+        $db->transBegin();
+
+        try {
+            $inv = $db->query('SELECT * FROM inventory WHERE id = ? FOR UPDATE', [$invId])->getRow();
+            if (! $inv || (int) $inv->character_id !== (int) $character->id) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Предмет не найден в инвентаре']);
+            }
+            if ((int) $inv->equipped === 1) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Нельзя заблокировать надетый предмет']);
+            }
+
+            $locked = (int) ($inv->is_locked ?? 0) === 1 ? 0 : 1;
+            $db->table('inventory')->where('id', $inv->id)->update([
+                'is_locked'  => $locked,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Не удалось изменить блокировку']);
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Inventory toggle lock failed: {message}', ['message' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Не удалось изменить блокировку']);
+        }
+
+        return $this->json([
+            'success' => true,
+            'locked'  => $locked === 1,
+            'inv_id'  => $invId,
+            'message' => $locked === 1 ? 'Предмет заблокирован' : 'Предмет разблокирован',
+        ]);
+    }
+
     public function sellSelected()
     {
         $character = $this->currentCharacter();
@@ -954,6 +1151,11 @@ class Game extends BaseController
                 ->first();
 
             if (! $inv || (int) $inv->equipped === 1) {
+                continue;
+            }
+
+            // Заблокированные предметы не продаются.
+            if ((int) ($inv->is_locked ?? 0) === 1) {
                 continue;
             }
 
@@ -1298,12 +1500,25 @@ class Game extends BaseController
         }
 
         (new CharacterTaskModel())->update($row->id, ['claimed' => 1]);
-        $this->grantRewards($character, (int) $row->reward_xp, (int) $row->reward_gold);
+        $rewardGold   = (int) $row->reward_gold;
+        $autoInvested = $this->autoInvestGold($character, $rewardGold);
+        $this->grantRewards($character, (int) $row->reward_xp, $rewardGold - $autoInvested);
         $this->incrementCounter($character->id, 'quests_done');
+
+        $coinIcon   = '<img src="' . base_url('img/misc/coin.png') . '" class="inline-block w-3.5 h-3.5 align-text-bottom object-contain" alt="">';
+        $autoNote   = $autoInvested > 0 ? " (вклад: +{$autoInvested} золота)" : '';
+        $walletGold = $rewardGold - $autoInvested;
+
+        // message — чистый текст (используется в toast), html — для модалки Swal с иконкой монеты.
+        $text = 'Награда получена: +' . $this->formatAmount($walletGold) . " золота{$autoNote} +{$row->reward_xp} XP";
+        $html = 'Награда получена: +' . $this->formatAmount($walletGold) . ' золота ' . $coinIcon
+            . ($autoInvested > 0 ? " (вклад: +{$autoInvested} {$coinIcon})" : '')
+            . " +{$row->reward_xp} XP";
 
         return $this->response->setJSON([
             'success' => true,
-            'message' => "Награда получена: +{$row->reward_gold} золота +{$row->reward_xp} XP",
+            'message' => $text,
+            'html'    => $html,
             'state'   => $this->characterState($character),
         ]);
     }
@@ -1322,7 +1537,7 @@ class Game extends BaseController
 
         $cost = 5;
         if ((int) ($character->diamonds ?? 0) < $cost) {
-            return $this->response->setJSON(['success' => false, 'message' => "Не хватает изумрудов (нужно {$cost} <img src=\"/img/misc/emerald.png\" class=\"inline-block w-3 h-3 align-middle object-contain\" alt=\"изумруд\">)"]);
+            return $this->response->setJSON(['success' => false, 'message' => "Не хватает изумрудов (нужно {$cost})"]);
         }
 
         $rows = (new CharacterTaskModel())
@@ -1355,7 +1570,7 @@ class Game extends BaseController
 
         return $this->response->setJSON([
             'success' => true,
-            'message' => "Задания обновлены (-{$cost} <img src=\"/img/misc/emerald.png\" class=\"inline-block w-3 h-3 align-middle object-contain\" alt=\"изумруд\">)",
+            'message' => "Задания обновлены (-{$cost} изумрудов)",
             'state'   => $this->characterState($character),
         ]);
     }
@@ -1548,7 +1763,15 @@ class Game extends BaseController
             return redirect()->to('/login');
         }
 
-        return view('game/bank');
+        // Ленивое начисление процентов при загрузке страницы Банка.
+        $character = $this->bankAccrueInterest($character);
+        if (! $character) {
+            return redirect()->to('/login');
+        }
+
+        return view('game/bank', [
+            'seed' => $this->bankSummary($character),
+        ]);
     }
 
     public function bankState()
@@ -1558,11 +1781,15 @@ class Game extends BaseController
             return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
         }
 
-        return $this->response->setJSON([
-            'success' => true,
-            'gold'     => (int) $character->gold,
-            'bank'     => (int) ($character->bank_balance ?? 0),
-        ]);
+        $character = $this->bankAccrueInterest($character);
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        return $this->response->setJSON(array_merge(
+            ['success' => true],
+            $this->bankSummary($character)
+        ));
     }
 
     public function bankTransactions()
@@ -1572,7 +1799,8 @@ class Game extends BaseController
             return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
         }
 
-        $page = max(1, (int) $this->request->getGet('page'));
+        $page = (int) $this->request->getGet('page');
+        $page = $page > 0 ? min($page, 10000) : 1;
         $pager = (new BankTransactionModel())
             ->where('character_id', $character->id)
             ->orderBy('created_at', 'DESC')
@@ -1606,39 +1834,61 @@ class Game extends BaseController
             return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
         }
 
-        $amount = (int) $this->request->getPost('amount');
-        if ($amount <= 0 || $amount > (int) $character->gold) {
+        $amount = $this->parseAmount($this->request->getPost('amount'));
+        if ($amount <= 0) {
             return $this->response->setJSON(['success' => false, 'message' => 'Некорректная сумма или недостаточно золота']);
         }
 
         $db = db_connect();
-        $db->transStart();
+        $db->transBegin();
 
-        (new CharacterModel())->update($character->id, [
-            'gold'         => (int) $character->gold - $amount,
-            'bank_balance' => (int) ($character->bank_balance ?? 0) + $amount,
-        ]);
-        $transactionHash = hash('sha256', $character->id . '|deposit|' . $amount . '|' . microtime(true) . '|' . bin2hex(random_bytes(16)));
-        (new BankTransactionModel())->insert([
-            'character_id' => $character->id,
-            'type' => 'deposit',
-            'amount' => $amount,
-            'transaction_hash' => $transactionHash,
-            'created_at' => date('Y-m-d H:i:s'),
-        ]);
+        try {
+            // Пессимистическая блокировка: параллельные запросы не могут дважды
+            // списать одно и то же золото с кошелька.
+            $locked = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+            if (! $locked) {
+                $db->transRollback();
+                return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Персонаж не найден']);
+            }
 
-        $db->transComplete();
-        if ($db->transStatus() === false) {
+            $goldNow = (int) $locked->gold;
+            $bankNow = (int) ($locked->bank_balance ?? 0);
+            if ($amount > $goldNow) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Некорректная сумма или недостаточно золота']);
+            }
+
+            $newGold = $goldNow - $amount;
+            $newBank = $bankNow + $amount;
+
+            $db->table('characters')->where('id', $character->id)->update([
+                'gold'         => $newGold,
+                'bank_balance' => $newBank,
+            ]);
+
+            $transactionHash = hash('sha256', $character->id . '|deposit|' . $amount . '|' . microtime(true) . '|' . bin2hex(random_bytes(16)));
+            $db->table('bank_transactions')->insert([
+                'character_id'     => $character->id,
+                'type'             => 'deposit',
+                'amount'           => $amount,
+                'transaction_hash' => $transactionHash,
+                'created_at'       => date('Y-m-d H:i:s'),
+            ]);
+
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Bank deposit failed: ' . $e->getMessage());
             return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Операция не сохранена']);
         }
 
         return $this->response->setJSON([
             'success' => true,
-            'gold'     => (int) $character->gold - $amount,
-            'bank'     => (int) ($character->bank_balance ?? 0) + $amount,
+            'gold'     => $newGold,
+            'bank'     => $newBank,
             'transaction_hash' => $transactionHash,
             'short_hash' => substr($transactionHash, -4),
-            'message'  => "На банк положено {$amount} золота",
+            'message'  => 'На банк положено ' . $this->formatAmount($amount) . ' золота',
         ]);
     }
 
@@ -1649,39 +1899,593 @@ class Game extends BaseController
             return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
         }
 
-        $amount = (int) $this->request->getPost('amount');
-        if ($amount <= 0 || $amount > (int) ($character->bank_balance ?? 0)) {
+        $amount = $this->parseAmount($this->request->getPost('amount'));
+        if ($amount <= 0) {
             return $this->response->setJSON(['success' => false, 'message' => 'Некорректная сумма или недостаточно на счету']);
         }
 
         $db = db_connect();
-        $db->transStart();
+        $db->transBegin();
 
-        (new CharacterModel())->update($character->id, [
-            'gold'         => (int) $character->gold + $amount,
-            'bank_balance' => (int) ($character->bank_balance ?? 0) - $amount,
-        ]);
-        $transactionHash = hash('sha256', $character->id . '|withdraw|' . $amount . '|' . microtime(true) . '|' . bin2hex(random_bytes(16)));
-        (new BankTransactionModel())->insert([
-            'character_id' => $character->id,
-            'type' => 'withdraw',
-            'amount' => $amount,
-            'transaction_hash' => $transactionHash,
-            'created_at' => date('Y-m-d H:i:s'),
-        ]);
+        try {
+            // Блокировка строки исключает двойное снятие при параллельных запросах.
+            $locked = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+            if (! $locked) {
+                $db->transRollback();
+                return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Персонаж не найден']);
+            }
 
-        $db->transComplete();
-        if ($db->transStatus() === false) {
+            $goldNow = (int) $locked->gold;
+            $bankNow = (int) ($locked->bank_balance ?? 0);
+            if ($amount > $bankNow) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Некорректная сумма или недостаточно на счету']);
+            }
+
+            $newGold = $goldNow + $amount;
+            $newBank = $bankNow - $amount;
+
+            $db->table('characters')->where('id', $character->id)->update([
+                'gold'         => $newGold,
+                'bank_balance' => $newBank,
+            ]);
+
+            $transactionHash = hash('sha256', $character->id . '|withdraw|' . $amount . '|' . microtime(true) . '|' . bin2hex(random_bytes(16)));
+            $db->table('bank_transactions')->insert([
+                'character_id'     => $character->id,
+                'type'             => 'withdraw',
+                'amount'           => $amount,
+                'transaction_hash' => $transactionHash,
+                'created_at'       => date('Y-m-d H:i:s'),
+            ]);
+
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Bank withdraw failed: ' . $e->getMessage());
             return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Операция не сохранена']);
         }
 
         return $this->response->setJSON([
             'success' => true,
-            'gold'     => (int) $character->gold + $amount,
-            'bank'     => (int) ($character->bank_balance ?? 0) - $amount,
+            'gold'     => $newGold,
+            'bank'     => $newBank,
             'transaction_hash' => $transactionHash,
             'short_hash' => substr($transactionHash, -4),
-            'message'  => "Со счёта снято {$amount} золота",
+            'message'  => 'Со счёта снято ' . $this->formatAmount($amount) . ' золота',
+        ]);
+    }
+
+    // ---------- Инвестиционный вклад (+5%) ----------
+
+    /**
+     * Строгая серверная валидация денежной суммы из POST: только целое положительное
+     * число (без дробей, экспоненты, знаков и прочих «-1»/«1.5»/«1e3»), иначе 0.
+     */
+    protected function parseAmount($raw): int
+    {
+        if (! is_scalar($raw)) {
+            return 0;
+        }
+
+        $value = trim((string) $raw);
+        if ($value === '' || ! preg_match('/^\d{1,12}$/', $value)) {
+            return 0;
+        }
+
+        return (int) $value;
+    }
+
+    /** Форматирование суммы для текстовых уведомлений: 665930 → «665 930». */
+    protected function formatAmount(int $amount): string
+    {
+        return number_format($amount, 0, '.', ' ');
+    }
+
+    /** История точек для графика «Золото / Время» (динамика инвестиционного вклада). */
+    public function bankInvestmentHistory()
+    {
+        $character = $this->currentCharacter();
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        $character = $this->bankAccrueInterest($character);
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        // Масштаб графика: 24ч / 7д / всё время (по умолчанию всё).
+        $period = (string) ($this->request->getGet('period') ?: 'all');
+        if (! in_array($period, self::INVESTMENT_CHART_PERIODS, true)) {
+            $period = 'all';
+        }
+
+        $rows = (new BankInvestmentHistoryModel())
+            ->where('character_id', $character->id)
+            ->orderBy('recorded_at', 'ASC')
+            ->orderBy('id', 'ASC')
+            ->findAll(500);
+
+        // Частые авто-отчисления не должны засорять график: точки одного часа
+        // склеиваются в одну (остаётся последний баланс часа).
+        $points   = [];
+        $lastHour = null;
+        foreach ($rows as $row) {
+            $at   = (string) $row->recorded_at;
+            $hour = substr($at, 0, 13); // Y-m-d H
+
+            $point = [
+                'balance' => (int) $row->balance_after,
+                'type'    => $row->event_type,
+                'at'      => $at,
+            ];
+
+            if ($lastHour !== null && $hour === $lastHour) {
+                $points[count($points) - 1] = $point;
+            } else {
+                $points[] = $point;
+            }
+            $lastHour = $hour;
+        }
+
+        $cutoff = match ($period) {
+            '24h'   => time() - 86400,
+            '7d'    => time() - 7 * 86400,
+            default => null,
+        };
+
+        if ($cutoff !== null) {
+            $points = array_values(array_filter($points, static function (array $point) use ($cutoff): bool {
+                $ts = strtotime((string) $point['at']);
+
+                return $ts !== false && $ts >= $cutoff;
+            }));
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'period'  => $period,
+            'points'  => $points,
+            'current' => (int) ($character->invested_gold ?? 0),
+        ]);
+    }
+
+    /** POST /bank/invest — перевод золота с основного банковского счёта на инвестиционный вклад. */
+    public function bankInvest()
+    {
+        $character = $this->currentCharacter();
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        $amount = $this->parseAmount($this->request->getPost('amount'));
+        if ($amount <= 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Укажите сумму больше нуля'])->setHeader('X-CSRF-TOKEN', csrf_hash());
+        }
+
+        $db = db_connect();
+        $db->transBegin();
+
+        try {
+            $locked = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+            if (! $locked) {
+                $db->transRollback();
+                return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Персонаж не найден']);
+            }
+
+            // Проценты начисляем под блокировкой строки, затем перечитываем.
+            $this->bankAccrueInterest($locked, $db);
+            $locked = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+
+            $bankNow     = (int) ($locked->bank_balance ?? 0);
+            $investedNow = (int) ($locked->invested_gold ?? 0);
+            $freeSlot    = self::MAX_INVESTMENT - $investedNow;
+
+            if ($freeSlot <= 0) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'limit' => true, 'message' => 'Достигнут лимит вклада 1 000 000 золота']);
+            }
+
+            if ($amount > $bankNow) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Недостаточно золота на банковском счёте']);
+            }
+
+            if ($amount > $freeSlot) {
+                $db->transRollback();
+                return $this->response->setJSON([
+                    'success' => false,
+                    'limit'   => true,
+                    'message' => 'Максимум можно вложить ещё ' . number_format($freeSlot, 0, '.', ' ') . ' золота (лимит 1 000 000)',
+                ]);
+            }
+
+            $newInvested = $investedNow + $amount;
+            $newBank     = $bankNow - $amount;
+            $db->table('characters')->where('id', $character->id)->update([
+                'bank_balance'     => $newBank,
+                'invested_gold'    => $newInvested,
+                'last_interest_at' => $locked->last_interest_at ?: date('Y-m-d H:i:s'),
+            ]);
+
+            $transactionHash = hash('sha256', $character->id . '|invest|' . $amount . '|' . microtime(true) . '|' . bin2hex(random_bytes(16)));
+            $db->table('bank_transactions')->insert([
+                'character_id'     => $character->id,
+                'type'             => 'invest',
+                'amount'           => $amount,
+                'transaction_hash' => $transactionHash,
+                'created_at'       => date('Y-m-d H:i:s'),
+            ]);
+            $this->logBankInvestment($character->id, $newInvested, 'deposit', $db);
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Bank invest failed: ' . $e->getMessage());
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Операция не сохранена']);
+        }
+
+        return $this->response->setJSON(array_merge([
+            'message' => 'Вложено ' . $this->formatAmount($amount) . ' золота под +5%',
+        ], $this->bankSummary((new CharacterModel())->find($character->id))));
+    }
+
+    /** POST /bank/invest/withdraw — вывод золота с инвестиционного вклада на основной счёт. */
+    public function bankInvestWithdraw()
+    {
+        $character = $this->currentCharacter();
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        $amount = $this->parseAmount($this->request->getPost('amount'));
+        if ($amount <= 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Укажите сумму больше нуля'])->setHeader('X-CSRF-TOKEN', csrf_hash());
+        }
+
+        $db = db_connect();
+        $db->transBegin();
+
+        try {
+            $locked = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+            if (! $locked) {
+                $db->transRollback();
+                return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Персонаж не найден']);
+            }
+
+            $this->bankAccrueInterest($locked, $db);
+            $locked = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+
+            $bankNow     = (int) ($locked->bank_balance ?? 0);
+            $investedNow = (int) ($locked->invested_gold ?? 0);
+
+            if ($amount > $investedNow) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Недостаточно золота на вкладе']);
+            }
+
+            $newInvested = $investedNow - $amount;
+            $newBank     = $bankNow + $amount;
+            $db->table('characters')->where('id', $character->id)->update([
+                'bank_balance'  => $newBank,
+                'invested_gold' => $newInvested,
+            ]);
+
+            $transactionHash = hash('sha256', $character->id . '|invest_withdraw|' . $amount . '|' . microtime(true) . '|' . bin2hex(random_bytes(16)));
+            $db->table('bank_transactions')->insert([
+                'character_id'     => $character->id,
+                'type'             => 'invest_withdraw',
+                'amount'           => $amount,
+                'transaction_hash' => $transactionHash,
+                'created_at'       => date('Y-m-d H:i:s'),
+            ]);
+            $this->logBankInvestment($character->id, $newInvested, 'withdraw', $db);
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Bank invest withdraw failed: ' . $e->getMessage());
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Операция не сохранена']);
+        }
+
+        return $this->response->setJSON(array_merge([
+            'message' => 'Выведено ' . $this->formatAmount($amount) . ' золота со вклада',
+        ], $this->bankSummary((new CharacterModel())->find($character->id))));
+    }
+
+    /** POST /bank/invest/settings — настройка авто-инвестирования добычи золота. */
+    public function bankInvestSettings()
+    {
+        $character = $this->currentCharacter();
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        $raw = trim((string) $this->request->getPost('percent'));
+        if ($raw === '' || ! preg_match('/^\d{1,3}$/', $raw) || ! in_array((int) $raw, self::AUTO_INVEST_PERCENTS, true)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Допустимые значения: 0, 5, 10 или 20%',
+            ]);
+        }
+
+        $percent = (int) $raw;
+
+        // Обновляем под блокировкой строки, чтобы параллельный авто-инвест видел
+        // новое значение атомарно (без «потерянных» записей).
+        $db = db_connect();
+        $db->transBegin();
+
+        try {
+            $locked = $db->query('SELECT id FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+            if (! $locked) {
+                $db->transRollback();
+                return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Персонаж не найден']);
+            }
+
+            $db->table('characters')->where('id', $character->id)->update(['auto_invest_percent' => $percent]);
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Bank invest settings failed: ' . $e->getMessage());
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Настройка не сохранена']);
+        }
+
+        $message = $percent > 0
+            ? "Авто-инвестирование включено: {$percent}% золота с боёв и заданий уходит во вклад"
+            : 'Авто-инвестирование выключено';
+
+        return $this->response->setJSON(array_merge([
+            'success'             => true,
+            'message'             => $message,
+            'auto_invest_percent' => $percent,
+        ], $this->bankSummary((new CharacterModel())->find($character->id))));
+    }
+
+    /** Сводка Банка и инвестиционного вклада для страницы и AJAX-ответов. */
+    protected function bankSummary($character): array
+    {
+        if (! $character) {
+            return [
+                'gold' => 0, 'bank' => 0, 'invested' => 0, 'invest_max' => self::MAX_INVESTMENT,
+                'next_payout_timestamp' => null, 'next_payout_amount' => 0, 'next_payout_in' => 0,
+                'total_interest_earned' => 0, 'auto_invest_percent' => 0,
+            ];
+        }
+
+        $invested = (int) ($character->invested_gold ?? 0);
+        $payout   = $this->nextInvestmentPayout($character);
+
+        // Всего заработано на процентах — сумма всех начислений по истории операций.
+        $earned = (int) (db_connect()->table('bank_transactions')
+            ->selectSum('amount', 'total')
+            ->where('character_id', $character->id)
+            ->where('type', 'interest')
+            ->get()
+            ->getRow()
+            ->total ?? 0);
+
+        return [
+            'gold'                  => (int) $character->gold,
+            'bank'                  => (int) ($character->bank_balance ?? 0),
+            'invested'              => $invested,
+            'invest_max'            => self::MAX_INVESTMENT,
+            'next_payout_timestamp' => $payout['timestamp'],
+            'next_payout_amount'    => $payout['amount'],
+            'next_payout_in'        => $payout['seconds_left'],
+            'total_interest_earned' => $earned,
+            'auto_invest_percent'   => (int) ($character->auto_invest_percent ?? 0),
+        ];
+    }
+
+    /** Время и сумма следующего начисления 5%. */
+    protected function nextInvestmentPayout($character): array
+    {
+        $invested = (int) ($character->invested_gold ?? 0);
+        if ($invested <= 0) {
+            return ['timestamp' => null, 'amount' => 0, 'seconds_left' => null];
+        }
+
+        $base = ! empty($character->last_interest_at) ? strtotime((string) $character->last_interest_at) : time();
+        $next = ($base ?: time()) + self::INTEREST_PERIOD_SECONDS;
+
+        return [
+            'timestamp'    => date('c', $next),
+            'amount'       => (int) floor($invested * self::INVESTMENT_RATE),
+            'seconds_left' => max(0, $next - time()),
+        ];
+    }
+
+    /**
+     * Авто-инвестирование добычи золота: часть награды сразу уходит на вклад
+     * (до лимита 1 000 000), остаток награды — в кошелёк.
+     *
+     * @return int сколько золота ушло на вклад (0, если автопилот выключен)
+     */
+    protected function autoInvestGold($character, int $goldEarned): int
+    {
+        $percent = (int) ($character->auto_invest_percent ?? 0);
+        if ($goldEarned <= 0 || $percent <= 0 || ! in_array($percent, self::AUTO_INVEST_PERCENTS, true)) {
+            return 0;
+        }
+
+        $invested = (int) ($character->invested_gold ?? 0);
+        $freeSlot = self::MAX_INVESTMENT - $invested;
+
+        if ($freeSlot <= 0) {
+            return 0;
+        }
+
+        $db = db_connect();
+        $db->transBegin();
+
+        try {
+            $locked = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+            if (! $locked) {
+                $db->transRollback();
+                return 0;
+            }
+
+            // Проценты начисляем под блокировкой, чтобы автопилот не «съел» начисление.
+            $this->bankAccrueInterest($locked, $db);
+            $locked = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+
+            // Настройку перепроверяем по заблокированной строке: игрок мог только что
+            // выключить автопилот, а параллельный запрос пришёл со старым процентом.
+            $lockedPercent = (int) ($locked->auto_invest_percent ?? 0);
+            if (! in_array($lockedPercent, self::AUTO_INVEST_PERCENTS, true) || $lockedPercent <= 0) {
+                $db->transCommit();
+                return 0;
+            }
+
+            $investedNow = (int) ($locked->invested_gold ?? 0);
+            $autoInvest  = (int) floor($goldEarned * $lockedPercent / 100);
+            $amount      = min($autoInvest, self::MAX_INVESTMENT - $investedNow, $goldEarned);
+            if ($amount <= 0) {
+                $db->transCommit();
+                return 0;
+            }
+
+            $now = date('Y-m-d H:i:s');
+            $db->table('characters')->where('id', $character->id)->update([
+                'invested_gold'    => $investedNow + $amount,
+                'last_interest_at' => $locked->last_interest_at ?: $now,
+            ]);
+
+            // Отдельный тип в истории, чтобы автопилот не путался с ручным вложением.
+            $db->table('bank_transactions')->insert([
+                'character_id'     => $character->id,
+                'type'             => 'auto_invest',
+                'amount'           => $amount,
+                'transaction_hash' => hash('sha256', $character->id . '|auto_invest|' . $amount . '|' . microtime(true) . '|' . bin2hex(random_bytes(16))),
+                'created_at'       => $now,
+            ]);
+
+            // Точки графика склеиваются по часу при выборке, чтобы не перегружать график.
+            $this->logBankInvestment($character->id, $investedNow + $amount, 'auto_invest', $db);
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Bank auto invest failed: ' . $e->getMessage());
+            return 0;
+        }
+
+        return $amount;
+    }
+
+    /**
+     * Ленивое начисление 5% за каждые полные 24 часа с last_interest_at.
+     * Излишек сверх лимита 1 000 000 зачисляется на основной счёт.
+     *
+     * Без переданной транзакции ($db === null) метод сам открывает транзакцию и
+     * берёт пессимистическую блокировку строки персонажа (SELECT ... FOR UPDATE),
+     * иначе параллельные запросы (bankState + bankInvestmentHistory + invest)
+     * могли бы начислить проценты дважды. Вызывающий код обязан передавать $db,
+     * если уже держит блокировку строки.
+     */
+    protected function bankAccrueInterest($character, $db = null)
+    {
+        if (! $character) {
+            return $character;
+        }
+
+        if ((int) ($character->invested_gold ?? 0) <= 0) {
+            return $character;
+        }
+
+        $ownsTransaction = $db === null;
+
+        if ($ownsTransaction) {
+            $db = db_connect();
+            $db->transBegin();
+
+            try {
+                // Перечитываем актуальную строку под блокировкой: между
+                // currentCharacter() и этим SELECT данные могли измениться.
+                $character = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [$character->id])->getRow();
+                if (! $character) {
+                    $db->transRollback();
+                    return null;
+                }
+
+                $result = $this->bankAccrueInterestLocked($character, $db);
+                $db->transCommit();
+
+                return $result;
+            } catch (\Throwable $e) {
+                $db->transRollback();
+                log_message('error', 'Bank interest failed: ' . $e->getMessage());
+                return $character;
+            }
+        }
+
+        return $this->bankAccrueInterestLocked($character, $db);
+    }
+
+    /** Начисление процентов по уже заблокированной строке персонажа. */
+    private function bankAccrueInterestLocked($character, $db)
+    {
+        $invested = (int) ($character->invested_gold ?? 0);
+        if ($invested <= 0) {
+            return $character;
+        }
+
+        $last = ! empty($character->last_interest_at) ? strtotime($character->last_interest_at) : null;
+
+        if (! $last) {
+            // Первое включение вклада: фиксируем точку отсчёта, проценты не начисляем.
+            $db->table('characters')->where('id', $character->id)->update([
+                'last_interest_at' => date('Y-m-d H:i:s'),
+            ]);
+            return (new CharacterModel())->find($character->id);
+        }
+
+        $days = intdiv(max(0, time() - $last), self::INTEREST_PERIOD_SECONDS);
+        if ($days <= 0) {
+            return $character;
+        }
+
+        $interest = (int) floor($invested * self::INVESTMENT_RATE) * $days;
+        if ($interest <= 0) {
+            return $character;
+        }
+
+        $newInvested = $invested + $interest;
+        $overflow    = 0;
+        if ($newInvested > self::MAX_INVESTMENT) {
+            $overflow    = $newInvested - self::MAX_INVESTMENT;
+            $newInvested = self::MAX_INVESTMENT;
+        }
+
+        $newBank = (int) ($character->bank_balance ?? 0) + $overflow;
+        $newLast = date('Y-m-d H:i:s', $last + $days * self::INTEREST_PERIOD_SECONDS);
+
+        $db->table('characters')->where('id', $character->id)->update([
+            'invested_gold'    => $newInvested,
+            'bank_balance'     => $newBank,
+            'last_interest_at' => $newLast,
+        ]);
+
+        // Начисление попадает и в общую историю операций, и в точки графика.
+        $db->table('bank_transactions')->insert([
+            'character_id'     => $character->id,
+            'type'             => 'interest',
+            'amount'           => $interest,
+            'transaction_hash' => hash('sha256', $character->id . '|interest|' . $interest . '|' . microtime(true) . '|' . bin2hex(random_bytes(16))),
+            'created_at'       => date('Y-m-d H:i:s'),
+        ]);
+        $this->logBankInvestment($character->id, $newInvested, 'interest', $db);
+
+        return (new CharacterModel())->find($character->id);
+    }
+
+    /** Точка истории для графика «Золото / Время». */
+    protected function logBankInvestment(int $characterId, int $balanceAfter, string $eventType, $db = null): void
+    {
+        ($db ?: db_connect())->table('bank_investment_history')->insert([
+            'character_id'  => $characterId,
+            'balance_after' => $balanceAfter,
+            'event_type'    => $eventType,
+            'recorded_at'   => date('Y-m-d H:i:s'),
         ]);
     }
 
@@ -1938,6 +2742,7 @@ class Game extends BaseController
     {
         $charModel = new CharacterModel();
         $level     = (int) $character->level;
+
         $data      = [
             'xp'   => (int) $character->xp + (int) $xp,
             'gold' => (int) $character->gold + (int) $gold,
@@ -2142,8 +2947,9 @@ class Game extends BaseController
             }
 
             if ($m['type'] === 'gold') {
-                (new CharacterModel())->update($character->id, ['gold' => $character->gold + $m['amount']]);
-                return '+' . $m['amount'] . ' золота ' . $coinIcon;
+                $autoInvested = $this->autoInvestGold($character, (int) $m['amount']);
+                (new CharacterModel())->update($character->id, ['gold' => (int) $character->gold + $m['amount'] - $autoInvested]);
+                return '+' . $m['amount'] . ' золота ' . $coinIcon . $this->autoInvestNote($autoInvested);
             }
 
             if ($m['type'] === 'diamonds') {
@@ -2152,7 +2958,9 @@ class Game extends BaseController
             }
 
             if ($m['type'] === 'gold_item') {
-                (new CharacterModel())->update($character->id, ['gold' => $character->gold + $m['amount']]);
+                $autoInvested = $this->autoInvestGold($character, (int) $m['amount']);
+                (new CharacterModel())->update($character->id, ['gold' => (int) $character->gold + $m['amount'] - $autoInvested]);
+                $note = $this->autoInvestNote($autoInvested);
                 // Предмет из награды выбирается из общего доступного пула по
                 // таблице шансов серебряного сундука, а не по фиксированному ID.
                 $item = $this->randomItemBySilverChest();
@@ -2160,13 +2968,25 @@ class Game extends BaseController
                     $instance = $this->giveItem($character->id, $item->id, (int) $character->level);
                     $lvl = (int) ($instance['item_level'] ?? 0);
                     $lvlLabel = $lvl > 0 ? ' (Ур. ' . $lvl . ')' : '';
-                    return '+' . $m['amount'] . ' золота ' . $coinIcon . ' + ' . $this->iconPrefix($item->emoji) . $item->name . $lvlLabel;
+                    return '+' . $m['amount'] . ' золота ' . $coinIcon . $note . ' + ' . $this->iconPrefix($item->emoji) . $item->name . $lvlLabel;
                 }
-                return '+' . $m['amount'] . ' золота ' . $coinIcon;
+                return '+' . $m['amount'] . ' золота ' . $coinIcon . $note;
             }
         }
 
         return '';
+    }
+
+    /** Короткая пометка автопилота в тексте награды: « (вклад: +12 золота)». */
+    private function autoInvestNote(int $amount): string
+    {
+        if ($amount <= 0) {
+            return '';
+        }
+
+        $coinIcon = '<img src="' . base_url('img/misc/coin.png') . '" class="w-4 h-4 inline-block align-text-bottom" alt="Золото">';
+
+        return ' (вклад: +' . $amount . ' ' . $coinIcon . ')';
     }
 
     protected function progressTask($characterId, $type, int $amount = 1, ?int $monsterId = null)

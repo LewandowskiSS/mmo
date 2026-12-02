@@ -4,7 +4,7 @@
 <?php
 $sections = [
     'Рынок' => [
-        ['icon' => '<img src="/img/misc/energy.png" class="w-6 h-6 object-contain" alt="энергия">', 'title' => 'Рынок игроков', 'desc' => 'Покупай предметы у других игроков', 'wip' => true],
+        ['icon' => '<img src="/img/misc/shop.png" class="w-6 h-6 object-contain" alt="рынок">', 'title' => 'Рынок игроков', 'desc' => 'Покупай предметы у других игроков', 'href' => '/market'],
         ['icon' => '<img src="/img/misc/shop.png" class="w-6 h-6 object-contain" alt="магазин">', 'title' => 'Магазин предметов', 'desc' => 'Покупай новое снаряжение для приключений', 'href' => '/game/shop'],
         ['icon' => '<img src="/img/misc/emerald.png" class="w-6 h-6 object-contain" alt="изумруд">', 'title' => 'Изумрудный рынок', 'desc' => 'Покупай изумруды у других игроков', 'wip' => true],
         ['icon' => game_icon('/img/misc/bank.png', 'w-6 h-6'), 'title' => 'Банк', 'desc' => 'Храни свои деньги в безопасности', 'href' => '/town/bank'],

@@ -47,6 +47,7 @@ $routes->post('battle/(:segment)/generate', 'BattleController::generate/$1');
 $routes->post('game/rest', 'Game::rest');
 $routes->get('game/state', 'Game::state');
 $routes->get('game/inventory', 'Game::inventory');
+$routes->get('game/inventoryItems', 'Game::inventoryItems');
 $routes->post('game/equip', 'Game::equip');
 $routes->post('game/unequip', 'Game::unequip');
 $routes->post('game/use', 'Game::useItem');
@@ -78,6 +79,13 @@ $routes->get('game/bankState', 'Game::bankState');
 $routes->get('game/bankTransactions', 'Game::bankTransactions');
 $routes->post('game/bank/deposit', 'Game::bankDeposit');
 $routes->post('game/bank/withdraw', 'Game::bankWithdraw');
+$routes->get('game/bankInvestmentHistory', 'Game::bankInvestmentHistory');
+$routes->post('game/bank/invest', 'Game::bankInvest');
+$routes->post('game/bank/invest/withdraw', 'Game::bankInvestWithdraw');
+$routes->post('bank/invest', 'Game::bankInvest');
+$routes->post('bank/invest/withdraw', 'Game::bankInvestWithdraw');
+$routes->post('bank/invest/settings', 'Game::bankInvestSettings');
+$routes->post('game/bank/invest/settings', 'Game::bankInvestSettings');
 
 // Локации
 $routes->get('locations', 'Game::locations');
@@ -93,3 +101,22 @@ $routes->get('craft/state', 'CraftController::state');
 $routes->post('craft/start', 'CraftController::start');
 $routes->post('craft/claim', 'CraftController::claim');
 $routes->post('craft/claim-reward', 'CraftController::claimReward');
+
+// Рынок игроков
+$routes->get('market', 'MarketController::index');
+$routes->get('market/listings', 'MarketController::listings');
+$routes->get('market/listingsData', 'MarketController::listingsDataJson');
+$routes->get('market/my-listings', 'MarketController::myListings');
+$routes->get('market/myListingsData', 'MarketController::myListingsData');
+$routes->get('market/history', 'MarketController::history');
+$routes->get('market/historyData', 'MarketController::historyData');
+$routes->post('market/list', 'MarketController::list');
+$routes->post('market/buy', 'MarketController::buy');
+$routes->post('market/cancel', 'MarketController::cancel');
+$routes->post('market/cancel-bulk', 'MarketController::cancelBulk');
+
+// Инспекция предмета + блокировка предмета в инвентаре
+$routes->get('item/inspect/(:num)', 'MarketController::inspect/$1');
+$routes->get('item/stats/(:num)', 'MarketController::stats/$1');
+$routes->get('item/priceStats/(:num)', 'MarketController::priceStats/$1');
+$routes->post('inventory/toggle-lock', 'Game::toggleLock');
