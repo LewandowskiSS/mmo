@@ -68,8 +68,10 @@ $pageLink = function (int $p) use ($order_col, $order, $filterQuery): string {
 };
 $sellableIds = [];
 foreach ($items as $i) {
-    if (! $i->equipped) {
-        $sellableIds[] = (int) $i->inv_id;
+    // `$items` — массив уже сериализованных записей (inventoryItemPayload).
+    $row = is_array($i) ? $i : (array) $i;
+    if (empty($row['equipped'])) {
+        $sellableIds[] = (int) $row['inv_id'];
     }
 }
 $icon = function ($e, $type = ''): string {
@@ -81,8 +83,20 @@ $icon = function ($e, $type = ''): string {
     return '<span class="text-xl">' . esc($e) . '</span>';
 };
 ?>
+<script>
+window.__INV_SEED__ = <?= json_encode([
+    'items'       => $items,
+    'page'        => (int) $page,
+    'totalPages'  => (int) $totalPages,
+    'total'       => (int) $total,
+    'perPage'     => (int) ($perPage ?? 25),
+    'from'        => (int) ($from ?? 0),
+    'to'          => (int) ($to ?? 0),
+    'used'        => (int) $used,
+], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+</script>
 
-<div class="space-y-6" x-data="Object.assign(inventoryFilters(<?= htmlspecialchars(json_encode($sellableIds), ENT_QUOTES) ?>), { openDropdownId: null })">
+<div class="space-y-6" x-data="inventoryPage(<?= htmlspecialchars(json_encode($sellableIds), ENT_QUOTES) ?>, window.__INV_SEED__)">
     <div class="flex items-center justify-between">
         <h1 class="text-2xl font-bold flex items-center gap-2 whitespace-nowrap"><img src="/img/misc/bag.png" class="inline-block w-8 h-8 align-middle object-contain shrink-0" alt="инвентарь"> Инвентарь</h1>
         <a href="/" class="text-sm text-slate-400 hover:text-white flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg> Назад</a>
@@ -226,7 +240,7 @@ $icon = function ($e, $type = ''): string {
 
         <div class="flex items-center justify-between text-xs text-slate-500 px-1">
             <span>Предметы</span>
-            <span>Вы имеете <span class="text-slate-300"><?= (int) $used ?></span> / <?= (int) $limit ?> предметов</span>
+            <span>Вы имеете <span class="text-slate-300" x-text="used"></span> / <?= (int) $limit ?> предметов</span>
         </div>
 
         <div x-show="selected.length > 0" x-cloak class="flex items-center gap-3 bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-sm">
@@ -234,6 +248,8 @@ $icon = function ($e, $type = ''): string {
             <button type="button" @click="clearSelection()" class="text-slate-400 hover:text-white text-xs">Снять выбор</button>
             <button type="button" @click="sellSelected()" class="ml-auto px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-900 text-sm font-semibold inline-flex items-center gap-1.5"><img src="/img/misc/coin.png" class="w-4 h-4 shrink-0 object-contain" alt=""> Продать выбранное</button>
         </div>
+
+        <div id="inventory-list" :class="pageBusy ? 'opacity-60 transition-opacity' : 'transition-opacity'">
 
         <table class="w-full text-sm">
             <thead>
@@ -252,121 +268,153 @@ $icon = function ($e, $type = ''): string {
                 </tr>
             </thead>
             <tbody>
-            <?php foreach ($items as $it): ?>
-                <?php $rc = $rarityColorMap[$it->rarity] ?? 'text-slate-300'; ?>
+            <template x-for="it in items" :key="it.inv_id">
                 <tr class="border-b border-slate-800 hover:bg-slate-800/40"
-                    data-inv="<?= (int) $it->inv_id ?>"
-                    data-type="<?= esc($it->type) ?>"
-                    data-rarity="<?= esc($it->rarity) ?>"
-                    >
+                    :data-inv="it.inv_id"
+                    :data-type="it.type"
+                    :data-rarity="it.rarity">
                     <td class="py-2.5 pr-2">
-                        <input type="checkbox" class="accent-emerald-500 cursor-pointer" <?= $it->equipped ? 'disabled' : '' ?>
-                            :checked="selected.includes(<?= (int) $it->inv_id ?>)"
-                            @change="toggle(<?= (int) $it->inv_id ?>)">
+                        <input type="checkbox" class="accent-emerald-500 cursor-pointer" :disabled="it.equipped === 1"
+                            :checked="selected.includes(it.inv_id)"
+                            @change="toggle(it.inv_id)">
                     </td>
                     <td class="py-2.5 pr-2">
                         <span class="inline-flex items-center gap-1">
-                            <?= $icon($it->emoji, $it->type ?? '') ?>
-                            <span class="text-xs bg-slate-700 rounded px-1.5 py-0.5 text-slate-300">x<?= (int) $it->quantity ?></span>
+                            <template x-if="it.icon">
+                                <img :src="it.icon || '/img/misc/bag.png'" class="w-6 h-6 object-contain" alt="">
+                            </template>
+                            <template x-if="!it.icon">
+                                <template x-if="String(it.emoji || '').startsWith('/')">
+                                    <img :src="it.emoji" class="w-6 h-6 object-contain" alt="">
+                                </template>
+                                <template x-if="!String(it.emoji || '').startsWith('/')">
+                                    <span class="text-xl" x-text="it.emoji"></span>
+                                </template>
+                            </template>
+                            <span class="text-xs bg-slate-700 rounded px-1.5 py-0.5 text-slate-300" x-text="'x' + it.quantity"></span>
                         </span>
                     </td>
                     <td class="py-2.5 pr-2">
-                        <span class="font-semibold <?= $rc ?>"><?= esc($it->name) ?></span>
-                        <?php if ($it->equipped): ?><span class="text-xs text-emerald-400 ml-1">✓ надето</span><?php endif; ?>
+                        <button type="button" class="font-semibold text-left hover:underline" :class="it.rarityClass" @click="openItem(it)" x-text="it.name"></button>
+                        <span x-show="it.equipped === 1" class="text-xs text-emerald-400 ml-1">✓ надето</span>
+                        <span x-show="it.is_locked === 1" class="text-xs text-amber-400 ml-1" title="Предмет заблокирован">🔒</span>
                     </td>
-                    <?php
-                    $itemLevel = (int) ($it->item_level ?? 0) ?: (int) ($it->required_level ?? 0);
-                    $levelLow  = $itemLevel > 0 && $charLevel < $itemLevel;
-                    ?>
-                    <td class="py-2.5 pr-2 <?= $levelLow ? 'text-red-400 font-semibold' : 'text-slate-300' ?>" title="<?= $levelLow ? 'Уровень персонажа ниже требуемого' : '' ?>">
-                        <?= $itemLevel > 0 ? 'Ур. ' . $itemLevel : '—' ?>
-                    </td>
-                    <td class="py-2.5 pr-2 text-right text-amber-400"><img src="/img/misc/coin.png" class="inline-block w-4 h-4 align-middle object-contain" alt="золото"> <?= (int) ($it->price ?? 0) ?></td>
-                    <td class="py-2.5 pr-2 text-slate-300"><?= esc($typeNames[$it->type] ?? $it->type) ?></td>
+                    <td class="py-2.5 pr-2" :class="it.levelLow ? 'text-red-400 font-semibold' : 'text-slate-300'"
+                        :title="it.levelLow ? 'Уровень персонажа ниже требуемого' : ''"
+                        x-text="it.item_level > 0 ? ('Ур. ' + it.item_level) : '—'"></td>
+                    <td class="py-2.5 pr-2 text-right text-amber-400"><img src="/img/misc/coin.png" class="inline-block w-4 h-4 align-middle object-contain" alt="золото"> <span x-text="fmtNumber(it.price)"></span></td>
+                    <td class="py-2.5 pr-2 text-slate-300" x-text="it.typeName"></td>
                     <td class="py-2.5 pr-2 text-slate-300">
-                        <?php $rolledValue = (int) ($it->rolled_value ?? 0) ?: (int) $it->value; ?>
-                        <?php if ($it->type === 'consumable'): ?>
-                            +<?= (int) $it->value ?> <?= $it->stat === 'hp' ? 'HP' : 'энергии' ?>
-                        <?php elseif ($it->type === 'pickaxe' || $it->type === 'tool'): ?>
-                            <span class="inline-flex items-center gap-1">Добыча: <?= (int) $it->value ?> руды</span>
-                        <?php elseif ($it->type === 'material'): ?>
-                            —
-                        <?php else: ?>
-                            <span class="inline-flex items-center gap-1">+<?= $rolledValue ?> <?php if ($it->stat === 'attack'): ?><img src="/img/misc/fight.png" class="w-3.5 h-3.5 shrink-0 object-contain" alt="атака"> атаки<?php else: ?><img src="/img/equipment/Iron%20Armor.png" class="w-3.5 h-3.5 shrink-0 object-contain" alt="защита"> защиты<?php endif; ?></span>
-                            <?php if ($it->cmp === 'up'): ?>
-                                <svg class="inline w-3 h-3 align-middle text-emerald-400 font-bold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
-                            <?php elseif ($it->cmp === 'down'): ?>
-                                <svg class="inline w-3 h-3 align-middle text-red-400 font-bold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                            <?php elseif ($it->cmp === 'equal'): ?>
-                                <span class="text-slate-500 font-bold">=</span>
-                            <?php endif; ?>
-                        <?php endif; ?>
+                        <template x-if="it.type === 'consumable'">
+                            <span x-text="'+' + it.value + (it.stat === 'hp' ? ' HP' : ' энергии')"></span>
+                        </template>
+                        <template x-if="it.type === 'pickaxe' || it.type === 'tool'">
+                            <span class="inline-flex items-center gap-1">Добыча: <span x-text="it.value"></span> руды</span>
+                        </template>
+                        <template x-if="it.type === 'material'">
+                            <span>—</span>
+                        </template>
+                        <template x-if="!['consumable', 'pickaxe', 'tool', 'material'].includes(it.type)">
+                            <span class="inline-flex items-center gap-1">
+                                <span x-text="'+' + it.rolled_value"></span>
+                                <template x-if="it.stat === 'attack'"><img src="/img/misc/fight.png" class="w-3.5 h-3.5 shrink-0 object-contain" alt="атака"> атаки</template>
+                                <template x-if="it.stat !== 'attack'"><img src="/img/equipment/Iron%20Armor.png" class="w-3.5 h-3.5 shrink-0 object-contain" alt="защита"> защиты</template>
+                                <template x-if="it.cmp === 'up'"><svg class="inline w-3 h-3 align-middle text-emerald-400 font-bold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg></template>
+                                <template x-if="it.cmp === 'down'"><svg class="inline w-3 h-3 align-middle text-red-400 font-bold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></template>
+                                <template x-if="it.cmp === 'equal'"><span class="text-slate-500 font-bold">=</span></template>
+                            </span>
+                        </template>
                     </td>
                     <td class="py-2.5 text-right">
-                        <?php if ($it->type === 'consumable'): ?>
-                            <button type="button" data-action="use" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold">Использовать</button>
-                        <?php elseif ($it->equipped): ?>
-                            <button type="button" data-action="unequip" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm font-semibold">Снять</button>
-                        <?php elseif ($it->type === 'material'): ?>
-                            <div class="relative inline-block" :class="openDropdownId === rowId ? 'relative z-30' : 'relative z-10'" x-data="{ rowId: '<?= (int) $it->inv_id ?>' }" @click.outside="if (openDropdownId === rowId) openDropdownId = null">
+                        <template x-if="it.type === 'consumable'">
+                            <button type="button" data-action="use" :data-inv="it.inv_id" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold">Использовать</button>
+                        </template>
+                        <template x-if="it.type !== 'consumable' && it.type !== 'material' && it.equipped === 1">
+                            <button type="button" data-action="unequip" :data-inv="it.inv_id" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm font-semibold">Снять</button>
+                        </template>
+                        <template x-if="it.type === 'material'">
+                            <div class="relative inline-block" :class="openDropdownId === it.inv_id ? 'relative z-30' : 'relative z-10'" @click.outside="if (openDropdownId === it.inv_id) openDropdownId = null">
                                 <div class="flex rounded-lg overflow-hidden">
-                                    <button type="button" data-action="store" data-qty="<?= (int) $it->quantity ?>" class="px-3 py-1.5 whitespace-nowrap bg-sky-700 hover:bg-sky-600 text-white text-sm font-semibold rounded-l-lg">В хранилище</button>
-                                    <button type="button" @click.stop="openDropdownId = (openDropdownId === rowId ? null : rowId)" class="px-2 py-1.5 bg-sky-600 hover:bg-sky-700 text-slate-100 text-sm font-semibold rounded-r-lg border-l border-sky-800/60"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+                                    <button type="button" data-action="store" :data-inv="it.inv_id" :data-qty="it.quantity" class="px-3 py-1.5 whitespace-nowrap bg-sky-700 hover:bg-sky-600 text-white text-sm font-semibold rounded-l-lg">В хранилище</button>
+                                    <button type="button" @click.stop="openDropdownId = (openDropdownId === it.inv_id ? null : it.inv_id)" class="px-2 py-1.5 bg-sky-600 hover:bg-sky-700 text-slate-100 text-sm font-semibold rounded-r-lg border-l border-sky-800/60"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
                                 </div>
-                                <div x-show="openDropdownId === rowId" x-cloak class="absolute right-0 mt-1 w-56 bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-40 py-1">
+                                <div x-show="openDropdownId === it.inv_id" x-cloak class="absolute right-0 mt-1 w-64 bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-40 py-1">
                                     <button type="button"
                                         data-action="sell"
-                                        data-name="<?= esc($it->name) ?>"
-                                        data-price="<?= (int) ($it->price ?? 0) ?>"
-                                        data-rarity="<?= esc($it->rarity) ?>"
-                                        data-qty="<?= (int) $it->quantity ?>"
+                                        :data-inv="it.inv_id"
+                                        :data-name="it.name"
+                                        :data-price="it.price"
+                                        :data-rarity="it.rarity"
+                                        :data-qty="it.quantity"
                                         class="w-full text-left px-4 py-2 text-sm text-amber-300 hover:bg-slate-600 flex items-center gap-2">
-                                        <img src="<?= base_url('img/misc/coin.png') ?>" class="w-4 h-4 inline-block align-text-bottom" alt="Золото"> Продать за <span class="font-semibold"><?= (int) ($it->price ?? 0) ?></span>
+                                        <img src="<?= base_url('img/misc/coin.png') ?>" class="w-4 h-4 inline-block align-text-bottom" alt="Золото"> Продать за <span class="font-semibold" x-text="fmtNumber(it.price)"></span>
+                                    </button>
+                                    <button type="button"
+                                        data-action="market"
+                                        :data-inv="it.inv_id"
+                                        :disabled="!canSell(it)"
+                                        :title="it.is_locked === 1 ? 'Предмет заблокирован' : 'Выставить предмет на рынок игроков'"
+                                        class="w-full text-left px-4 py-2 text-sm text-emerald-300 hover:bg-slate-600 flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                                        <img src="<?= base_url('img/misc/bag.png') ?>" class="w-4 h-4 inline-block align-text-bottom object-contain" alt=""> Выставить на рынок
                                     </button>
                                 </div>
                             </div>
-                        <?php else: ?>
-                            <div class="relative inline-block" :class="openDropdownId === rowId ? 'relative z-30' : 'relative z-10'" x-data="{ rowId: '<?= (int) $it->inv_id ?>' }" @click.outside="if (openDropdownId === rowId) openDropdownId = null">
+                        </template>
+                        <template x-if="it.type !== 'consumable' && it.type !== 'material' && it.equipped === 0">
+                            <div class="relative inline-block" :class="openDropdownId === it.inv_id ? 'relative z-30' : 'relative z-10'" @click.outside="if (openDropdownId === it.inv_id) openDropdownId = null">
                                 <div class="flex rounded-lg overflow-hidden">
-                                    <button type="button" data-action="equip" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-900 text-sm font-semibold rounded-l-lg">Надеть</button>
-                                    <button type="button" @click.stop="openDropdownId = (openDropdownId === rowId ? null : rowId)" class="px-2 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-slate-100 text-sm font-semibold rounded-r-lg border-l border-emerald-700/50"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+                                    <button type="button" data-action="equip" :data-inv="it.inv_id" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-900 text-sm font-semibold rounded-l-lg">Надеть</button>
+                                    <button type="button" @click.stop="openDropdownId = (openDropdownId === it.inv_id ? null : it.inv_id)" class="px-2 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-slate-100 text-sm font-semibold rounded-r-lg border-l border-emerald-700/50"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
                                 </div>
-                                <div x-show="openDropdownId === rowId" x-cloak class="absolute right-0 mt-1 w-48 bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-40 py-1">
+                                <div x-show="openDropdownId === it.inv_id" x-cloak class="absolute right-0 mt-1 w-56 bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-40 py-1">
                                     <button type="button"
                                         data-action="store"
-                                        data-qty="<?= (int) $it->quantity ?>"
+                                        :data-inv="it.inv_id"
+                                        :data-qty="it.quantity"
                                         class="w-full text-left px-4 py-2 text-sm text-sky-300 hover:bg-slate-600 flex items-center gap-2 rounded-lg transition-colors">
                                         Переместить в хранилище
                                     </button>
                                     <button type="button"
                                         data-action="sell"
-                                        data-name="<?= esc($it->name) ?>"
-                                        data-price="<?= (int) ($it->price ?? 0) ?>"
-                                        data-rarity="<?= esc($it->rarity) ?>"
-                                        data-qty="<?= (int) $it->quantity ?>"
+                                        :data-inv="it.inv_id"
+                                        :data-name="it.name"
+                                        :data-price="it.price"
+                                        :data-rarity="it.rarity"
+                                        :data-qty="it.quantity"
                                         class="w-full text-left px-4 py-2 text-sm text-amber-300 hover:bg-slate-600 flex items-center gap-2">
-                                        <img src="<?= base_url('img/misc/coin.png') ?>" class="w-4 h-4 inline-block align-text-bottom" alt="Золото"> Продать за <span class="font-semibold"><?= (int) ($it->price ?? 0) ?></span>
+                                        <img src="<?= base_url('img/misc/coin.png') ?>" class="w-4 h-4 inline-block align-text-bottom" alt="Золото"> Продать за <span class="font-semibold" x-text="fmtNumber(it.price)"></span>
+                                    </button>
+                                    <button type="button"
+                                        data-action="market"
+                                        :data-inv="it.inv_id"
+                                        :disabled="!canSell(it)"
+                                        :title="it.is_locked === 1 ? 'Предмет заблокирован' : 'Выставить предмет на рынок игроков'"
+                                        class="w-full text-left px-4 py-2 text-sm text-emerald-300 hover:bg-slate-600 flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                                        <img src="<?= base_url('img/misc/bag.png') ?>" class="w-4 h-4 inline-block align-text-bottom object-contain" alt=""> Выставить на рынок
                                     </button>
                                 </div>
                             </div>
-                        <?php endif; ?>
+                        </template>
                     </td>
                 </tr>
-            <?php endforeach; ?>
+            </template>
             </tbody>
         </table>
 
-        <?php if ($totalPages > 1): ?>
-        <div class="flex items-center justify-center gap-3 text-sm">
-            <a href="<?= $pageLink(max(1, $page - 1)) ?>"
-                class="rounded-md bg-slate-600 px-3 py-1 text-xs hover:bg-slate-500 <?= $page <= 1 ? 'opacity-40 pointer-events-none' : '' ?>">                <svg class="inline w-3 h-3 align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 6 12 12 18 18"></polyline></svg> Назад</a>
-            <span class="text-slate-400">Страница <?= $page ?> / <?= $totalPages ?></span>
-            <a href="<?= $pageLink(min($totalPages, $page + 1)) ?>"
-                class="rounded-md bg-slate-600 px-3 py-1 text-xs hover:bg-slate-500 <?= $page >= $totalPages ? 'opacity-40 pointer-events-none' : '' ?>">Вперёд                 <svg class="inline w-3 h-3 align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 18 12 12 6 6"></polyline></svg></a>
+        <!-- Пагинация: 25 предметов на страницу -->
+        <div x-show="totalPages > 1" x-cloak class="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button type="button" @click="goPage(page - 1)"
+                :disabled="page <= 1 || pageBusy"
+                class="rounded-md bg-slate-600 px-3 py-1 text-xs hover:bg-slate-500 disabled:opacity-40 disabled:cursor-not-allowed">                <svg class="inline w-3 h-3 align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 6 12 12 18 18"></polyline></svg> Назад</button>
+            <span class="text-sm text-slate-400"><span x-text="page"></span> / <span x-text="totalPages"></span></span>
+            <button type="button" @click="goPage(page + 1)"
+                :disabled="page >= totalPages || pageBusy"
+                class="rounded-md bg-slate-600 px-3 py-1 text-xs hover:bg-slate-500 disabled:opacity-40 disabled:cursor-not-allowed">Вперёд                 <svg class="inline w-3 h-3 align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 18 12 12 6 6"></polyline></svg></button>
+            <span class="w-full text-center text-xs text-slate-500">Показано <span x-text="totalItems ? (from + '–' + to) : '0'"></span> из <span x-text="totalItems"></span></span>
         </div>
-        <?php endif; ?>
 
-        <?php if (empty($items)): ?><p class="text-center py-8 text-slate-500">Ничего не найдено по выбранным фильтрам.</p><?php endif; ?>
+        <p x-show="!items.length" class="text-center py-8 text-slate-500">Ничего не найдено по выбранным фильтрам.</p>
+        </div>
 
     </div>
 
@@ -417,15 +465,414 @@ $icon = function ($e, $type = ''): string {
         </table>
         <?php endif; ?>
     </div>
+
+    <!-- Модалка предмета (инспекция из инвентаря) -->
+    <div x-show="itemOpen" x-cloak class="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" @click.self="itemOpen = false">
+        <div x-show="itemOpen" x-transition class="w-full max-w-lg rounded-2xl border border-neutral-700 bg-[#171717] p-6 text-slate-200">
+        <template x-if="item">
+            <div class="space-y-4">
+                <div class="flex items-center gap-3">
+                    <template x-if="item.icon"><img :src="item.icon" class="h-14 w-14 object-contain" alt=""></template>
+                    <template x-if="!item.icon"><span class="text-3xl" x-text="item.emoji"></span></template>
+                    <div class="min-w-0">
+                        <p class="font-bold text-lg" :class="item.rarityClass" x-text="item.name"></p>
+                        <p class="text-xs text-slate-500" x-text="item.rarity + ' · ' + item.typeName"></p>
+                    </div>
+                </div>
+
+                <div>
+                    <p class="text-xs uppercase tracking-wider text-slate-500">Описание</p>
+                    <p class="text-sm text-slate-300" x-text="item.description || 'Описание отсутствует.'"></p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <div class="rounded-lg bg-neutral-800/70 p-2.5"><p class="text-xs text-slate-500">Тип</p><p x-text="item.typeName"></p></div>
+                    <div class="rounded-lg bg-neutral-800/70 p-2.5"><p class="text-xs text-slate-500">Базовая цена NPC</p><p class="text-amber-300" x-text="item.price"></p></div>
+                    <div class="rounded-lg bg-neutral-800/70 p-2.5"><p class="text-xs text-slate-500">Уровень</p><p x-text="item.item_level > 0 ? ('Ур. ' + item.item_level) : '—'"></p></div>
+                    <div class="rounded-lg bg-neutral-800/70 p-2.5"><p class="text-xs text-slate-500">В обращении</p><p x-text="itemStats ? itemStats.circulation : '…'"></p></div>
+                    <div class="rounded-lg bg-neutral-800/70 p-2.5"><p class="text-xs text-slate-500">У вас</p><p x-text="item.quantity"></p></div>
+                    <div class="rounded-lg bg-neutral-800/70 p-2.5"><p class="text-xs text-slate-500">Рыночная стоимость</p>
+                        <p class="text-amber-300" x-text="itemStats && itemStats.market_count > 0 ? ('от ' + itemStats.market_min + ' до ' + itemStats.market_max) : 'Нет лотов'"></p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <a :href="'/item/inspect/' + item.item_id" class="rounded-lg bg-slate-700 hover:bg-slate-600 px-3 py-2 text-xs font-semibold text-white">Осмотреть</a>
+                    <a :href="'/market/listings?item_id=' + item.item_id" class="rounded-lg bg-slate-700 hover:bg-slate-600 px-3 py-2 text-xs font-semibold text-white">Найти на рынке</a>
+                    <button type="button" x-show="canSell(item)" @click="openSellModal(item)" class="rounded-lg bg-[#f8b896] hover:bg-[#f5a67c] px-3 py-2 text-xs font-bold text-neutral-900">Выставить на рынок</button>
+                    <button type="button" x-show="item.equipped === 0" @click="toggleLock(item)" class="rounded-lg bg-neutral-700 hover:bg-neutral-600 px-3 py-2 text-xs font-semibold text-white">
+                        <span x-text="item.is_locked === 1 ? 'Разблокировать предмет' : 'Заблокировать предмет'"></span>
+                    </button>
+                    <button type="button" @click="itemOpen = false" class="ml-auto rounded-lg bg-slate-800 hover:bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-300">Закрыть</button>
+                </div>
+            </div>
+        </template>
+    </div>
+    </div>
+    <!-- Модалка «Выставить на рынок» (SimpleMMO) -->
+    <div x-show="sellOpen" x-cloak class="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-4" @click.self="sellOpen = false">
+    <div x-show="sellOpen" x-transition class="w-full max-w-md rounded-2xl border border-neutral-700 bg-[#141414] p-6 text-slate-200">
+    <template x-if="sellItem">
+        <div class="space-y-4">
+            <!-- Шапка: иконка + название -->
+            <div class="flex items-center gap-3">
+                <template x-if="sellItem.icon"><img :src="sellItem.icon" class="h-12 w-12 shrink-0 object-contain" alt=""></template>
+                <template x-if="!sellItem.icon"><span class="text-3xl" x-text="sellItem.emoji"></span></template>
+                <div class="min-w-0">
+                    <p class="text-xs uppercase tracking-wider text-slate-500">Выставить</p>
+                    <p class="truncate font-bold text-lg" :class="sellItem.rarityClass" x-text="sellItem.name"></p>
+                    <p class="text-xs text-slate-500" x-text="'В сумке: ' + sellItem.quantity + ' · ' + sellItem.typeName + (sellItem.item_level > 0 ? (' · Ур. ' + sellItem.item_level) : '')"></p>
+                </div>
+            </div>
+
+            <!-- Рыночная сводка за 30 дней -->
+            <div class="rounded-lg border border-neutral-800 bg-neutral-900/70 p-3">
+                <div class="mb-2 flex items-center justify-between">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Рынок · 30 дней</p>
+                    <p class="text-[11px] text-slate-500" x-text="sellStatsLoading ? 'Загрузка...' : ((sellStats && sellStats.has_data) ? ('сделок: ' + sellStats.deals) : '')"></p>
+                </div>
+                <template x-if="sellStats && sellStats.has_data">
+                    <div class="grid grid-cols-3 gap-2 text-center text-sm">
+                        <div>
+                            <p class="text-[11px] text-slate-500">Средняя цена</p>
+                            <p class="inline-flex items-center gap-1 font-semibold text-amber-300"><img src="/img/misc/coin.png" class="h-3.5 w-3.5 shrink-0 object-contain" alt=""><span x-text="fmtNumber(sellStats.avg_price)"></span></p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-slate-500">Минимальная</p>
+                            <p class="inline-flex items-center gap-1 font-semibold text-emerald-300"><img src="/img/misc/coin.png" class="h-3.5 w-3.5 shrink-0 object-contain" alt=""><span x-text="fmtNumber(sellStats.min_price)"></span></p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-slate-500">Максимальная</p>
+                            <p class="inline-flex items-center gap-1 font-semibold text-rose-300"><img src="/img/misc/coin.png" class="h-3.5 w-3.5 shrink-0 object-contain" alt=""><span x-text="fmtNumber(sellStats.max_price)"></span></p>
+                        </div>
+                    </div>
+                </template>
+                <template x-if="sellStats && !sellStats.has_data">
+                    <p class="py-1 text-center text-xs text-slate-500">Нет данных</p>
+                </template>
+                <template x-if="!sellStats">
+                    <p class="py-1 text-center text-xs text-slate-500" x-text="sellStatsLoading ? 'Загружаем статистику цен...' : 'Нет данных'"></p>
+                </template>
+                <p x-show="sellStats && sellStats.has_data" class="mt-2 text-center text-[11px] text-slate-500">за последние 30 дней</p>
+            </div>
+
+            <!-- Поля ввода -->
+            <div class="space-y-3">
+                <div>
+                    <label class="mb-1 block text-xs text-slate-300">Количество</label>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="stepSellQty(-1)" :disabled="sellQty <= 1"
+                            class="h-9 w-9 shrink-0 rounded-md border border-neutral-700 bg-neutral-900 text-lg font-bold text-slate-300 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed">−</button>
+                        <input x-model.number="sellQty" @change="sellQtyClamp()" @input="sellQtyClamp()" type="number" min="1" :max="sellMaxQty" inputmode="numeric"
+                            class="w-full appearance-none rounded-md border border-neutral-700 bg-neutral-900 px-3 py-2 text-center text-white focus:border-amber-500 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+                        <button type="button" @click="stepSellQty(1)" :disabled="sellQty >= sellMaxQty"
+                            class="h-9 w-9 shrink-0 rounded-md border border-neutral-700 bg-neutral-900 text-lg font-bold text-slate-300 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed">+</button>
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate-500">За один раз можно выставить до <span x-text="sellMaxQty"></span> шт.</p>
+                    <p x-show="sellIsInstance && sellMaxQty > 1" x-cloak class="mt-0.5 text-[11px] text-emerald-400/80">Каждая единица экипировки выставляется отдельным лотом.</p>
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs text-slate-300">Цена за 1 шт.</label>
+                    <div class="flex items-center overflow-hidden rounded-md border border-neutral-700 bg-neutral-900 focus-within:border-amber-500">
+                        <span class="flex items-center px-3 py-2 text-amber-300"><img src="/img/misc/coin.png" class="h-4 w-4 shrink-0 object-contain" alt=""></span>
+                        <input :value="sellPrice" @input="onSellPriceInput($event)" type="text" inputmode="numeric" placeholder="0"
+                            class="w-full bg-transparent py-2 pr-3 text-white placeholder:text-slate-600 focus:outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Настройка выплаты -->
+            <label class="flex cursor-pointer items-center justify-between rounded-lg border border-neutral-700 bg-neutral-800/50 px-3 py-2.5 text-sm">
+                <span>
+                    <span class="block">Зачислить золото в банк</span>
+                    <span class="block text-[11px] text-amber-400">+2.5% комиссия</span>
+                </span>
+                <span class="relative inline-flex h-6 w-11 shrink-0 items-center">
+                    <input type="checkbox" x-model="sellToBank" class="peer sr-only">
+                    <span class="h-6 w-11 rounded-full bg-neutral-700 transition-colors peer-checked:bg-emerald-600"></span>
+                    <span class="pointer-events-none absolute left-0.5 h-5 w-5 rounded-full bg-white transition-transform peer-checked:translate-x-5"></span>
+                </span>
+            </label>
+
+            <p class="text-xs text-slate-400">
+                Вы получите:
+                <span class="inline-flex items-center gap-1 font-semibold text-amber-300"><img src="/img/misc/coin.png" class="h-3.5 w-3.5 shrink-0 object-contain" alt=""><span x-text="fmtNumber(sellNetTotal)"></span></span>
+                <span x-show="sellToBank" class="text-slate-500">(после комиссии, на банковский счёт)</span>
+                <span x-show="!sellToBank" x-cloak class="text-slate-500">(в кошелёк, без комиссии)</span>
+                <span class="block text-[11px] text-slate-500" x-show="sellQty > 1" x-cloak>за <span x-text="sellQty"></span> шт.</span>
+            </p>
+
+            <!-- Кнопки -->
+            <div class="flex gap-2">
+                <button type="button" @click="submitSell()" :disabled="selling"
+                    class="flex-1 rounded-lg bg-[#f8b896] px-4 py-2.5 text-sm font-bold text-neutral-900 transition-colors hover:bg-[#f5a67c] disabled:opacity-60">
+                    <span x-show="!selling">Выставить предмет</span>
+                    <span x-show="selling" x-cloak>Выставляем...</span>
+                </button>
+                <button type="button" @click="sellOpen = false" class="rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-600">Отмена</button>
+            </div>
+        </div>
+    </template>
+    </div>
+    </div>
+    </div>
     <?php endif; ?>
-</div>
+<style>[x-cloak]{display:none !important}</style>
 
 <script>
-function inventoryFilters(sellableIds = []) {
+function inventoryPage(sellableIds = [], initial = {}) {
     return {
         view: 'bag',
+        openDropdownId: null,
         sellableIds: sellableIds,
         selected: [],
+        // Серверная пагинация: 25 предметов на страницу
+        items: initial.items || [],
+        page: initial.page || 1,
+        totalPages: initial.totalPages || 1,
+        totalItems: initial.total || 0,
+        perPage: initial.perPage || 25,
+        from: initial.from || 0,
+        to: initial.to || 0,
+        used: initial.used || 0,
+        pageBusy: false,
+
+        // Модалка предмета + выставление на рынок
+        itemOpen: false,
+        item: null,
+        itemStats: null,
+        // Модалка «Выставить на рынок» (SimpleMMO)
+        sellOpen: false,
+        sellItem: null,
+        sellQty: 1,
+        sellPrice: '',
+        sellToBank: false,
+        selling: false,
+        sellStats: null,
+        sellStatsLoading: false,
+        sellMaxQty: 1,
+        readonlyMaxQty: 20,
+        sellIsInstance: false,
+
+        fmtNumber(n) {
+            return window.Game && Game.fmt ? Game.fmt(n) : String(Math.floor(Number(n) || 0));
+        },
+
+        /** Цена за 1 шт. для предзаполнения: средняя за 30 дней, иначе товарная цена. */
+        suggestedPrice() {
+            const st = this.sellStats;
+            if (st && st.has_data && Number(st.avg_price) > 0) return Math.floor(Number(st.avg_price));
+            return Math.max(1, Math.floor(Number(this.sellItem && this.sellItem.price) || 1));
+        },
+
+        async openItem(it) {
+            this.item = it;
+            this.itemStats = null;
+            this.itemOpen = true;
+            this.openDropdownId = null;
+            const data = await Game.get('/item/stats/' + it.item_id);
+            if (data && data.success && this.item && this.item.inv_id === it.inv_id) {
+                this.itemStats = data;
+            }
+        },
+
+        async toggleLock(it) {
+            const data = await Game.post('/inventory/toggle-lock', { inv_id: it.inv_id });
+            if (data._blocked) return;
+            Game.toast(data.message, data.success ? 'success' : 'error');
+            if (data.success) {
+                if (this.item && this.item.inv_id === it.inv_id) this.item.is_locked = data.locked ? 1 : 0;
+                await this.refreshAfterAction(0);
+            }
+        },
+
+        /** Может ли предмет быть выставлен на рынок (не надет и не заблокирован). */
+        canSell(it) {
+            return !! it && Number(it.equipped) === 0 && Number(it.is_locked) === 0;
+        },
+
+        /** Открыть модалку выставления на рынок и подтянуть статистику цен за 30 дней. */
+        openSellModal(it) {
+            if (! this.canSell(it)) {
+                Game.toast('Снимите или разблокируйте предмет перед выставлением', 'error');
+                return;
+            }
+            this.sellItem = it;
+            this.sellMaxQty = Math.max(1, Math.min(Number(it.quantity) || 1, this.readonlyMaxQty));
+            this.sellIsInstance = this.isInstanceItem(it);
+            this.sellQty = 1;
+            this.sellPrice = String(Math.max(1, Math.floor(Number(it.price) || 1)));
+            this.sellToBank = false;
+            this.sellStats = null;
+            this.itemOpen = false;
+            this.openDropdownId = null;
+            this.sellOpen = true;
+            this.loadSellStats(it.item_id);
+        },
+
+        /** GET /item/priceStats/{id}?days=30 — средняя/мин/макс цена сделок. */
+        async loadSellStats(itemId) {
+            if (! itemId) return;
+            this.sellStatsLoading = true;
+            try {
+                const data = await Game.get('/item/priceStats/' + itemId + '?days=30');
+                if (data && data.success && this.sellItem && Number(this.sellItem.item_id) === Number(itemId)) {
+                    this.sellStats = data;
+                    // Предзаполняем «Цену за 1 шт.» средней ценой, если пользователь ещё не вводил свою.
+                    if (! this.sellPrice || String(this.sellPrice) === String(Math.max(1, Math.floor(Number(this.sellItem.price) || 1)))) {
+                        this.sellPrice = String(this.suggestedPrice());
+                    }
+                }
+            } finally {
+                this.sellStatsLoading = false;
+            }
+        },
+
+        /** Экипировка/инструмент: каждый экземпляр — отдельный лот на рынке. */
+        isInstanceItem(it) {
+            if (! it) return false;
+            return ! ['consumable', 'material', 'ore', 'pet', 'chest'].includes(String(it.type));
+        },
+
+        /** Ограничение количества: 1..min(quantity, 20). */
+        sellQtyClamp() {
+            const max = Math.max(1, this.sellMaxQty || 1);
+            const qty = Math.floor(Number(this.sellQty) || 1);
+            this.sellQty = Math.min(max, Math.max(1, qty));
+        },
+
+        /** Кнопки «−» / «+» у поля количества. */
+        stepSellQty(delta) {
+            const max = Math.max(1, this.sellMaxQty || 1);
+            const next = Math.floor(Number(this.sellQty) || 1) + Number(delta || 0);
+            this.sellQty = Math.min(max, Math.max(1, next));
+        },
+
+        /** Поле цены с монетой слева: только цифры (до 12 знаков). */
+        onSellPriceInput(event) {
+            const digits = String(event.target.value || '').replace(/[^\d]/g, '').slice(0, 12);
+            event.target.value = digits;
+            this.sellPrice = digits;
+        },
+
+        /** Сколько продавец получит с учётом комиссии банка 2.5%. */
+        get sellNetTotal() {
+            const base = (Math.floor(Number(this.sellPrice) || 0)) * (Math.floor(Number(this.sellQty) || 0) || 0);
+            if (this.sellToBank) return Math.max(0, base - Math.ceil(base * 0.025));
+            return base;
+        },
+
+        async submitSell() {
+            if (! this.sellItem || this.selling) return;
+            const price = Math.floor(Number(this.sellPrice) || 0);
+            if (price < 1) { Game.toast('Укажите цену за 1 шт. больше нуля', 'error'); return; }
+            if (price > 1000000000000) { Game.toast('Слишком большая цена', 'error'); return; }
+            this.sellQtyClamp();
+
+            this.selling = true;
+            try {
+                const data = await Game.post('/market/list', {
+                    inv_id: this.sellItem.inv_id,
+                    price: price,
+                    quantity: Math.floor(Number(this.sellQty) || 1),
+                    payout_to_bank: this.sellToBank ? 1 : 0,
+                });
+                if (data._blocked) return;
+                Game.toast(data.message, data.success ? 'success' : 'error');
+                if (data.success) {
+                    const invId = Number(this.sellItem.inv_id);
+                    // Сервер вернул фактически выставленное количество (может быть меньше введённого).
+                    const listed  = Math.max(1, Math.floor(Number(data.quantity) || Number(this.sellQty) || 1));
+                    const soldAll = listed >= Number(this.sellItem.quantity);
+                    this.sellOpen = false;
+                    this.itemOpen = false;
+                    this.sellItem = null;
+                    if (data.state) Game.updateState(data.state);
+                    await this.refreshAfterAction(soldAll ? invId : 0);
+                }
+            } catch (e) {
+                Game.toast('Ошибка соединения', 'error');
+            } finally {
+                this.selling = false;
+            }
+        },
+
+
+        /** Перезапросить страницу инвентаря без перезагрузки (фильтры/сортировка — из URL). */
+        async goPage(target) {
+            const p = Math.max(1, Math.min(this.totalPages || 1, parseInt(target, 10) || 1));
+            if (this.pageBusy || (p === this.page && this.items.length)) return;
+
+            this.pageBusy = true;
+            try {
+                const params = new URLSearchParams(window.location.search);
+                params.set('page', String(p));
+                const data = await Game.get('/game/inventoryItems?' + params.toString());
+                if (data && data.success) {
+                    this.applyPage(data);
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('page', String(this.page));
+                    window.history.replaceState({}, '', url.toString());
+                } else if (data && data.message) {
+                    Game.toast(data.message, 'error');
+                }
+            } finally {
+                this.pageBusy = false;
+            }
+
+            // Плавная прокрутка к началу списка (полезно на мобильных)
+            const anchor = document.getElementById('inventory-list');
+            if (anchor && typeof anchor.scrollIntoView === 'function') {
+                anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        },
+
+        /** Применить ответ /game/inventoryItems к таблице. */
+        applyPage(data) {
+            this.items = data.items || [];
+            this.page = data.page || 1;
+            this.totalPages = Math.max(1, data.total_pages || 1);
+            this.totalItems = data.total_items || 0;
+            this.from = data.from || 0;
+            this.to = data.to || 0;
+            if (data.used !== undefined) this.used = data.used;
+            this.sellableIds = this.items.filter((it) => Number(it.equipped) === 0).map((it) => Number(it.inv_id));
+            // Выбор сбрасывается: на новой странице других предметов
+            this.selected = [];
+        },
+
+        /** После действия с предметом: если страница опустела — перейти на предыдущую, иначе обновить её. */
+        async refreshAfterAction(removedId = 0) {
+            const id = Number(removedId) || 0;
+            if (id > 0) {
+                this.selected = this.selected.filter((s) => Number(s) !== id);
+            }
+            const { api } = window.InventoryActions || {};
+            if (!api) {
+                window.location.reload();
+                return;
+            }
+            const params = new URLSearchParams(window.location.search);
+            params.set('page', String(this.page));
+            const data = await Game.get(api + '?' + params.toString());
+            if (!data || !data.success) {
+                window.location.reload();
+                return;
+            }
+            const stillOnPage = (data.items || []).some((it) => id === 0 || Number(it.inv_id) === id);
+            if (this.items.length === 1 && !stillOnPage && this.page > 1) {
+                // Удалили/использовали последний предмет страницы — шагаем назад
+                this.totalPages = Math.max(1, data.total_pages || 1);
+                await this.goPage(this.page - 1);
+                return;
+            }
+            if ((data.total_pages || 1) < this.page) {
+                this.totalPages = Math.max(1, data.total_pages || 1);
+                await this.goPage(this.totalPages);
+                return;
+            }
+            this.applyPage(data);
+        },
 
         allSelected() {
             return this.sellableIds.length > 0 && this.sellableIds.every((id) => this.selected.includes(id));
@@ -459,10 +906,6 @@ function inventoryFilters(sellableIds = []) {
                 showCancelButton: true,
                 confirmButtonText: 'Продать',
                 cancelButtonText: 'Отмена',
-                background: '#1e293b',
-                color: '#e2e8f0',
-                confirmButtonColor: '#f59e0b',
-                cancelButtonColor: '#64748b',
             });
             if (!c.isConfirmed) return;
 
@@ -471,18 +914,33 @@ function inventoryFilters(sellableIds = []) {
                 Game.toast(data.message, data.success ? 'success' : 'error');
                 if (data.success) {
                     this.selected = [];
-                    setTimeout(() => window.location.reload(), 600);
+                    await this.refreshAfterAction(0);
                 }
             } catch (e) {
                 Game.toast('Ошибка соединения', 'error');
             }
         },
 
+        /**
+         * Начальная инициализация компонента (вызывается Alpine при старте).
+         * Ошибки больше не могут «кинуть» весь компонент — свойства объявлены явно.
+         */
+        init() {
+            if (! Array.isArray(this.items)) this.items = [];
+            if (! Array.isArray(this.selected)) this.selected = [];
+            if (! Array.isArray(this.sellableIds)) this.sellableIds = [];
+            if (this.view !== 'equipped') this.view = 'bag';
+            this.openDropdownId = null;
+        },
+
     };
 }
 
-// Действия предметов — через общий Game.post
+// Действия предметов — через общий Game.post (делегирование: строки рендерит Alpine)
 (function () {
+    const api = '/game/inventoryItems';
+    window.InventoryActions = { api };
+
     const rarityColors = {
         common: '#cbd5e1', uncommon: '#86efac', rare: '#7dd3fc',
         elite: '#9146ff', epic: '#ff69ff', legendary: '#fbbf24',
@@ -491,61 +949,91 @@ function inventoryFilters(sellableIds = []) {
 
     const urls = { use: '/game/use', equip: '/game/equip', unequip: '/game/unequip', sell: '/game/sell' };
 
-    document.querySelectorAll('[data-action]').forEach(function (btn) {
-        btn.addEventListener('click', async function () {
-            const li = btn.closest('[data-inv]');
-            const invId = li.dataset.inv;
-            const action = btn.dataset.action;
+    /** Доступ к Alpine-компоненту корня инвентаря (для обновления списка без перезагрузки). */
+    function inventoryComponent() {
+        const root = document.querySelector('[x-data^="inventoryPage("]');
+        if (!root || !window.Alpine) return null;
+        try { return Alpine.$data(root); } catch (e) { return null; }
+    }
 
-            if (action === 'sell') {
-                const name = btn.dataset.name || 'предмет';
-                const price = parseInt(btn.dataset.price || '0', 10);
-                const qty = parseInt(btn.dataset.qty || '1', 10);
-                const color = rarityColors[btn.dataset.rarity] || '#e2e8f0';
+    async function refreshList(removedId) {
+        const cmp = inventoryComponent();
+        if (cmp && typeof cmp.refreshAfterAction === 'function') {
+            await cmp.refreshAfterAction(removedId || 0);
+        } else {
+            window.location.reload();
+        }
+    }
 
-                const c = await Swal.fire({
-                    title: 'Быстрая продажа',
-                    html:
-                        '<span style="color:' + color + ';font-weight:700">' + name + '</span>' +
-                        '<p style="margin-top:8px;font-size:0.9em">Сколько продать? Ты получишь <b><img src="/img/misc/coin.png" class="inline-block w-4 h-4 align-middle object-contain" alt="золото"> ' + price + '</b> за каждый предмет.</p>' +
-                        '<div style="display:flex;gap:6px;justify-content:center;margin-top:12px;">' +
-                            '<input id="sell-qty" type="number" min="1" max="' + qty + '" value="1" ' +
-                                'style="width:110px;background:#0f172a;border:1px solid #475569;border-radius:8px;padding:8px 10px;color:#e2e8f0;text-align:center;font-size:1.1em;" />' +
-                            '<button type="button" id="sell-all" ' +
-                                'style="background:#334155;border:1px solid #475569;border-radius:8px;padding:8px 14px;color:#e2e8f0;font-weight:600;font-size:0.9em;">Все (' + qty + ')</button>' +
-                        '</div>',
-                    showCancelButton: true,
-                    confirmButtonText: 'Продать',
-                    cancelButtonText: 'Отмена',
-                    background: '#1e293b',
-                    color: '#e2e8f0',
-                    confirmButtonColor: '#10b981',
-                    cancelButtonColor: '#64748b',
-                    didOpen: () => {
-                        const input = document.getElementById('sell-qty');
-                        input.focus();
-                        input.select();
-                        document.getElementById('sell-all').addEventListener('click', () => {
-                            input.value = qty;
-                            input.dispatchEvent(new Event('input'));
-                        });
-                    },
-                    preConfirm: () => {
-                        const val = parseInt(document.getElementById('sell-qty').value, 10);
-                        if (!val || val < 1 || val > qty) {
-                            Swal.showValidationMessage('Введи число от 1 до ' + qty);
-                            return false;
-                        }
-                        return val;
-                    },
-                });
-                if (!c.isConfirmed) return;
-                var sellQty = c.value;
+    document.addEventListener('click', async function (event) {
+        const btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        // Заблокированный пункт меню (например, «Выставить на рынок» для надетого предмета).
+        if (btn.disabled) return;
+
+        const li = btn.closest('[data-inv]');
+        if (!li) return;
+        const invId = li.dataset.inv;
+        const action = btn.dataset.action;
+
+        if (action === 'sell') {
+            const name = btn.dataset.name || 'предмет';
+            const price = parseInt(btn.dataset.price || '0', 10);
+            const qty = parseInt(btn.dataset.qty || '1', 10);
+            const color = rarityColors[btn.dataset.rarity] || '#e2e8f0';
+
+            const c = await Swal.fire({
+                title: 'Быстрая продажа',
+                html:
+                    '<span style="color:' + color + ';font-weight:700">' + name + '</span>' +
+                    '<p style="margin-top:8px;font-size:0.9em">Сколько продать? Ты получишь <b><img src="/img/misc/coin.png" class="inline-block w-4 h-4 align-middle object-contain" alt="золото"> ' + price + '</b> за каждый предмет.</p>' +
+                    '<div style="display:flex;gap:6px;justify-content:center;margin-top:12px;">' +
+                        '<input id="sell-qty" type="number" min="1" max="' + qty + '" value="1" ' +
+                            'style="width:110px;background:#0f172a;border:1px solid #475569;border-radius:8px;padding:8px 10px;color:#e2e8f0;text-align:center;font-size:1.1em;" />' +
+                        '<button type="button" id="sell-all" ' +
+                            'style="background:#334155;border:1px solid #475569;border-radius:8px;padding:8px 14px;color:#e2e8f0;font-weight:600;font-size:0.9em;">Все (' + qty + ')</button>' +
+                    '</div>',
+                showCancelButton: true,
+                confirmButtonText: 'Продать',
+                cancelButtonText: 'Отмена',
+                didOpen: () => {
+                    const input = document.getElementById('sell-qty');
+                    input.focus();
+                    input.select();
+                    document.getElementById('sell-all').addEventListener('click', () => {
+                        input.value = qty;
+                        input.dispatchEvent(new Event('input'));
+                    });
+                },
+                preConfirm: () => {
+                    const val = parseInt(document.getElementById('sell-qty').value, 10);
+                    if (!val || val < 1 || val > qty) {
+                        Swal.showValidationMessage('Введи число от 1 до ' + qty);
+                        return false;
+                    }
+                    return val;
+                },
+            });
+            if (!c.isConfirmed) return;
+            var sellQty = c.value;
+        }
+
+        // «Выставить на рынок» из выпадающего меню — открыть модалку выставления.
+        if (action === 'market') {
+            const cmp = inventoryComponent();
+            if (! cmp) {
+                window.location.href = '/market/listings';
+                return;
             }
+            const it = (cmp.items || []).find((row) => Number(row.inv_id) === Number(invId));
+            if (! it) return;
+            cmp.openSellModal(it);
+            return;
+        }
 
-            if (action === 'store') {
-                const qty = parseInt(btn.dataset.qty || '1', 10);
-                const c = await Swal.fire({
+        if (action === 'store') {
+            const qty = parseInt(btn.dataset.qty || '1', 10);
+            const c = await Swal.fire({
                     title: 'Перемещение в хранилище',
                     html:
                         '<p style="margin-bottom:10px;font-size:0.9em">Сколько предметов переместить?</p>' +
@@ -558,10 +1046,6 @@ function inventoryFilters(sellableIds = []) {
                     showCancelButton: true,
                     confirmButtonText: 'Переместить',
                     cancelButtonText: 'Отмена',
-                    background: '#374151',
-                    color: '#f3f4f6',
-                    confirmButtonColor: '#fecdd3',
-                    cancelButtonColor: '#64748b',
                     didOpen: () => {
                         const input = document.getElementById('store-qty');
                         input.focus();
@@ -569,8 +1053,6 @@ function inventoryFilters(sellableIds = []) {
                         document.getElementById('store-all').addEventListener('click', () => {
                             input.value = qty;
                         });
-                        const confirmBtn = document.querySelector('.swal2-confirm');
-                        if (confirmBtn) confirmBtn.style.color = '#1c1917';
                     },
                     preConfirm: () => {
                         const val = parseInt(document.getElementById('store-qty').value, 10);
@@ -580,28 +1062,34 @@ function inventoryFilters(sellableIds = []) {
                         }
                         return val;
                     },
-                });
-                if (!c.isConfirmed) return;
-                const data = await Game.post('/game/moveItem', { direction: 'to_storage', id: invId, quantity: c.value });
-                Game.toast(data.message, data.success ? 'success' : 'error');
-                if (data.success) setTimeout(() => window.location.reload(), 600);
-                return;
+            });
+            if (!c.isConfirmed) return;
+            const data = await Game.post('/game/moveItem', { direction: 'to_storage', id: invId, quantity: c.value });
+            Game.toast(data.message, data.success ? 'success' : 'error');
+            if (data.success) {
+                // Обновляем список; если строка ушла целиком — сообщаем инвентарю, какой inv_id удалён.
+                const movedAll = Number(c.value) >= qty;
+                await refreshList(movedAll ? Number(invId) : 0);
             }
+            return;
+        }
 
-            btn.disabled = true;
-            try {
-                const data = await Game.post(urls[action], { inv_id: invId, quantity: sellQty });
-                Game.toast(data.message, data.success ? 'success' : 'error');
-                if (data.success) {
+        btn.disabled = true;
+        try {
+            const data = await Game.post(urls[action], { inv_id: invId, quantity: sellQty });
+            Game.toast(data.message, data.success ? 'success' : 'error');
+            if (data.success) {
                     // Виджет «Характеристики» в сайдбаре сразу получает итоговые статы.
                     if (data.state) Game.updateState(data.state);
-                    setTimeout(() => window.location.reload(), 600);
+                    // Удалился ли предмет из сумки полностью (расходник / продажа всей партии)
+                    const rowQty = parseInt(li.dataset.qty || '1', 10);
+                    const removed = action === 'use' || (action === 'sell' && Number(sellQty || 1) >= rowQty);
+                    await refreshList(removed ? Number(invId) : 0);
                 }
             } catch (e) {
                 Game.toast('Ошибка соединения', 'error');
             }
             btn.disabled = false;
-        });
     });
 })();
 </script>
