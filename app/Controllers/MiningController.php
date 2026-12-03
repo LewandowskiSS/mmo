@@ -114,6 +114,8 @@ class MiningController extends Game
         if ($remaining <= 0) {
             $db->table('mining_sessions')->where('id', $session->id)->delete();
         }
+        (new \App\Libraries\CollectionService())->unlockInTx($db, (int) $character->id, \App\Libraries\CollectionService::TYPE_ITEM, (int) $ore->id);
+
         if ($db->transStatus() === false) {
             return $this->rollbackError($db, 'Не удалось сохранить добычу.', 500);
         }

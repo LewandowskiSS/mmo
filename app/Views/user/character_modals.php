@@ -94,7 +94,7 @@
                         <button type="button" @click="applyCosmetic(opt)"
                             :disabled="cosmeticBusy"
                             class="group relative text-left rounded-xl overflow-hidden border transition-colors"
-                            :class="opt.active ? 'border-[#f8b896] ring-1 ring-[#f8b896]' : 'border-neutral-800 hover:border-neutral-600'"
+                            :class="opt.active ? 'border-[#f8b896] ring-1 ring-[#f8b896]' : (opt.locked ? 'border-neutral-800 opacity-60' : 'border-neutral-800 hover:border-neutral-600')"
                             :style="cosmeticType === 'bg'
                                 ? 'background-image: linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0.15)), url(' + cosmeticThumb(opt) + '); background-size: cover; background-position: center; min-height: 6.5rem;'
                                 : 'background: #171717;'">
@@ -112,6 +112,10 @@
                                 </div>
                             </template>
                             <span x-show="opt.active" class="absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#f8b896] text-neutral-900">Выбрано</span>
+                            <span x-show="opt.locked" class="absolute top-2 left-2 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-900/90 border border-neutral-700 text-neutral-300">
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                                Открывается в Коллекциях
+                            </span>
                         </button>
                     </template>
                 </div>

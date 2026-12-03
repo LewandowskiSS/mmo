@@ -913,6 +913,7 @@ class MarketController extends Game
     private function grantMarketItem($db, int $characterId, object $item, int $itemLevel, int $rolledValue, int $qty): void
     {
         $type = (string) $item->type;
+        (new \App\Libraries\CollectionService())->unlockInTx($db, $characterId, \App\Libraries\CollectionService::TYPE_ITEM, (int) $item->id);
         $builder = $db->table('inventory')
             ->where('character_id', $characterId)
             ->where('item_id', (int) $item->id)
@@ -1182,6 +1183,7 @@ class MarketController extends Game
 
         return [
             'own'          => $own,
+            'in_collection' => (new \App\Libraries\CollectionService())->has($characterId, \App\Libraries\CollectionService::TYPE_ITEM, $itemId),
             'circulation'  => $circulation,
             'sold_total'   => $soldTotal,
             'deal_count'   => $avgRow ? (int) $avgRow->deals : 0,

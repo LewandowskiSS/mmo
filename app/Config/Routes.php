@@ -120,6 +120,12 @@ $routes->post('market/buy', 'MarketController::buy');
 $routes->post('market/cancel', 'MarketController::cancel');
 $routes->post('market/cancel-bulk', 'MarketController::cancelBulk');
 
+// Коллекции (предметы, фоны, аватары) + наградные сундуки прогресса
+$routes->get('collections', 'CollectionController::index');
+$routes->get('collections/data', 'CollectionController::data');
+$routes->get('collections/(:num)', 'CollectionController::index/$1');
+$routes->post('collections/claim-chest', 'CollectionController::claimChest');
+
 // Инспекция предмета + блокировка предмета в инвентаре
 $routes->get('item/inspect/(:num)', 'MarketController::inspect/$1');
 $routes->get('item/stats/(:num)', 'MarketController::stats/$1');

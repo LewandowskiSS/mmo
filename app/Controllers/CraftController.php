@@ -257,6 +257,8 @@ class CraftController extends Game
         }
 
         $db->table('crafting_sessions')->where('id', $session->id)->update(['status' => 'claimed']);
+        (new \App\Libraries\CollectionService())->unlockInTx($db, (int) $row->id, \App\Libraries\CollectionService::TYPE_ITEM, (int) $session->result_item_id);
+
 
         if ($db->transStatus() === false) {
             return $this->craftRollback($db, 'Не удалось забрать предметы.', 500);

@@ -108,6 +108,36 @@ class Cosmetics
     }
 
     /**
+     * Варианты косметики для модалки `/user/character` и страницы «Коллекции».
+     * `owned` — открыто у персонажа (дефолт открыт всегда), `locked` — обратное.
+     *
+     * @param array<int,string> $unlockedCodes открытые коды (Cosmetics::unlockedCodes)
+     */
+    public static function variants(string $type, string $active, array $unlockedCodes = []): array
+    {
+        $out = [];
+        foreach (self::CATALOG as $code => [$t, $name, $rarity, $path, $value]) {
+            if ($t !== $type) {
+                continue;
+            }
+            $owned = $code === self::defaultCode($type) || in_array($code, $unlockedCodes, true);
+            $out[] = [
+                'code'   => $code,
+                'name'   => $name,
+                'rarity' => $rarity,
+                'path'   => $path,
+                'value'  => (int) $value,
+                'owned'  => $owned,
+                'locked' => ! $owned,
+                'active' => $path === $active,
+            ];
+        }
+
+        return $out;
+    }
+
+
+    /**
      * Нормализация пути косметики: относительный путь внутри разрешённых
      * каталогов, существующий файл. Иначе — путь по умолчанию.
      */
@@ -175,4 +205,76 @@ class Cosmetics
     {
         return self::resolvePath((string) $path, self::TYPE_AVATAR);
     }
+
+    /** Код каталога по пути файла (`img/bg/x.png`) для типа. */
+    public static function codeByPath(string $type, string $path): ?string
+    {
+        $path = ltrim(str_replace('\\', '/', trim($path)), '/');
+        foreach (self::CATALOG as $code => [$t, $name, $rarity, $catalogPath]) {
+            if ($t === $type && $catalogPath === $path) {
+                return $code;
+            }
+        }
+
+        return null;
+    }
+
+    /** Дефолтный код типа (bg_default / avatar_default). */
+    public static function defaultCode(string $type): string
+    {
+        return $type === self::TYPE_AVATAR ? 'avatar_default' : 'bg_default';
+    }
+
+    /** Открытые коды косметики персонажа: дефолт + записи из `character_collections`. */
+    public static function unlockedCodes(int $characterId, string $type, ?string $activePath = null): array
+    {
+        $service = new CollectionService();
+        $db      = db_connect();
+
+        $rows = $db->table('character_cosmetics')
+            ->select('id, code')
+            ->where('character_id', null)
+            ->where('type', $type)
+            ->get()->getResult();
+
+        $byId  = [];
+        $codes = [self::defaultCode($type)];
+        foreach ($rows as $row) {
+            $byId[(int) $row->id] = (string) $row->code;
+        }
+
+        $unlockedIds = $db->table('character_collections')
+            ->select('entity_id')
+            ->where('character_id', $characterId)
+            ->where('entity_type', $type)
+            ->get()->getResult();
+
+        foreach ($unlockedIds as $row) {
+            $entityId = (int) $row->entity_id;
+            if (isset($byId[$entityId])) {
+                $codes[] = $byId[$entityId];
+            }
+        }
+
+        // Уже установленная косметика остаётся доступной, чтобы не «отобрать» стиль.
+        if ($activePath !== null) {
+            $activeCode = self::codeByPath($type, $activePath);
+            if ($activeCode !== null) {
+                $codes[] = $activeCode;
+            }
+        }
+
+        return array_values(array_unique($codes));
+    }
+
+    /** Доступен ли код персонажу (дефолт открыт всегда). */
+    public static function isUnlocked(int $characterId, string $type, string $code, ?string $activePath = null): bool
+    {
+        if ($code === self::defaultCode($type)) {
+            return true;
+        }
+
+        return in_array($code, self::unlockedCodes($characterId, $type, $activePath), true);
+    }
 }
+

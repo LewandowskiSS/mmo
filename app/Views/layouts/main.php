@@ -448,8 +448,8 @@
                             <span class="absolute right-3 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse" title="Доступны награды за задания"></span>
                             <?php endif; ?>
                         </a>
-                        <a href="#" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white opacity-50 pointer-events-none">
-                            <?= game_icon('/img/misc/chest.png', 'h-5 w-5') ?> Коллекции <span class="text-[10px] text-slate-500 ml-auto">WIP</span>
+                        <a href="/collections" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 hover:text-white <?= str_starts_with(trim(uri_string(), '/'), 'collections') ? 'bg-slate-700 text-white' : 'text-slate-300' ?>">
+                            <?= game_icon('/img/misc/chest.png', 'h-5 w-5') ?> Коллекции
                         </a>
                         <a href="#" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white opacity-50 pointer-events-none">
                             <?= game_icon('/img/misc/character.png', 'h-5 w-5') ?> Гильдии <span class="text-[10px] text-slate-500 ml-auto">WIP</span>

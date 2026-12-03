@@ -129,6 +129,10 @@ document.addEventListener('alpine:init', () => {
             async applyCosmetic(opt) {
                 if (!opt || opt.active) { this.cosmeticOpen = false; return; }
                 if (this.cosmeticBusy) return;
+                if (opt.locked) {
+                    Game.toast('Открывается в Коллекциях: соберите эту косметику на странице /collections', 'error');
+                    return;
+                }
                 this.cosmeticBusy = true;
                 try {
                     const type = this.cosmeticType === 'avatar' ? 'avatar' : 'background';

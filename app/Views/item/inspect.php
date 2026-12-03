@@ -44,6 +44,7 @@
             <table class="w-full text-sm">
                 <tbody>
                     <tr class="border-b border-neutral-800"><td class="py-2 text-slate-400">У вас в наличии</td><td class="py-2 text-right font-semibold text-slate-100"><?= (int) $own ?></td></tr>
+                    <tr class="border-b border-neutral-800"><td class="py-2 text-slate-400">В коллекции</td><td class="py-2 text-right font-semibold <?= ! empty($in_collection) ? 'text-emerald-400' : 'text-slate-400' ?>"><?= ! empty($in_collection) ? 'Да' : 'Нет' ?> <a href="/collections?tab=items" class="text-xs font-medium text-slate-500 hover:text-white">→ Коллекции</a></td></tr>
                     <tr class="border-b border-neutral-800"><td class="py-2 text-slate-400">Всего в игре (Circulation)</td><td class="py-2 text-right font-semibold text-slate-100"><?= number_format((int) $circulation, 0, '.', ' ') ?></td></tr>
                     <tr class="border-b border-neutral-800"><td class="py-2 text-slate-400">Всего продано на рынке</td><td class="py-2 text-right font-semibold text-slate-100"><?= number_format((int) $sold_total, 0, '.', ' ') ?> <span class="text-xs text-slate-500">(<?= (int) $deal_count ?> сделок)</span></td></tr>
                     <tr><td class="py-2 text-slate-400">Дата добавления в игру</td><td class="py-2 text-right font-semibold text-slate-100"><?= $item['created_at'] ? esc(date('d.m.Y', strtotime($item['created_at']))) : '—' ?></td></tr>

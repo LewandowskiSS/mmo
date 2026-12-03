@@ -134,6 +134,13 @@ class Auth extends BaseController
                 return redirect()->back()->with('error', 'Ошибка регистрации. Попробуй ещё раз.')->withInput();
             }
 
+            // Стартовая косметика (дефолтные фон и аватар) — сразу в Коллекции.
+            try {
+                (new \App\Libraries\CollectionService())->grantDefaults((int) $characterId);
+            } catch (\Throwable $e) {
+                log_message('error', 'Collection defaults failed: {msg}', ['msg' => $e->getMessage()]);
+            }
+
             $this->session->set('user_id', $userId);
             $this->session->set('character_id', $characterId);
 

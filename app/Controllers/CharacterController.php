@@ -243,6 +243,18 @@ class CharacterController extends Game
             return $this->response->setJSON(['success' => false, 'message' => 'Такой косметики нет в каталоге']);
         }
 
+        // Жёсткая проверка владения: всё не дефолтное должно быть открыто в Коллекциях.
+        $activePath = $type === Cosmetics::TYPE_AVATAR
+            ? Cosmetics::avatarPath($me->profile_avatar ?? null)
+            : Cosmetics::backgroundPath($me->profile_bg ?? null);
+        if (! Cosmetics::isUnlocked((int) $me->id, $type, $code, $activePath)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'locked'  => true,
+                'message' => 'Эта косметика ещё не открыта. Соберите её в Коллекциях.',
+            ]);
+        }
+
         $db = db_connect();
         $db->transBegin();
         try {
@@ -375,8 +387,16 @@ class CharacterController extends Game
                 'bg'     => Cosmetics::backgroundPath($character->profile_bg ?? null),
                 'avatar' => Cosmetics::avatarPath($character->profile_avatar ?? null),
                 'options' => [
-                    Cosmetics::TYPE_BACKGROUND => Cosmetics::options(Cosmetics::TYPE_BACKGROUND, Cosmetics::backgroundPath($character->profile_bg ?? null)),
-                    Cosmetics::TYPE_AVATAR     => Cosmetics::options(Cosmetics::TYPE_AVATAR, Cosmetics::avatarPath($character->profile_avatar ?? null)),
+                    Cosmetics::TYPE_BACKGROUND => Cosmetics::variants(
+                        Cosmetics::TYPE_BACKGROUND,
+                        Cosmetics::backgroundPath($character->profile_bg ?? null),
+                        Cosmetics::unlockedCodes((int) $character->id, Cosmetics::TYPE_BACKGROUND, Cosmetics::backgroundPath($character->profile_bg ?? null))
+                    ),
+                    Cosmetics::TYPE_AVATAR => Cosmetics::variants(
+                        Cosmetics::TYPE_AVATAR,
+                        Cosmetics::avatarPath($character->profile_avatar ?? null),
+                        Cosmetics::unlockedCodes((int) $character->id, Cosmetics::TYPE_AVATAR, Cosmetics::avatarPath($character->profile_avatar ?? null))
+                    ),
                 ],
             ],
         ];

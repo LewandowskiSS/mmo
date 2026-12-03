@@ -2916,7 +2916,19 @@ class Game extends BaseController
             ]);
         }
 
+        $this->unlockCollectionItem((int) $characterId, (int) $itemId);
+
         return ['item_level' => $itemLevel, 'rolled_value' => $rolledValue];
+    }
+
+    /** Разблокировка предмета в Коллекциях (ленивая инициализация сервиса). */
+    protected function unlockCollectionItem(int $characterId, int $itemId): void
+    {
+        try {
+            (new \App\Libraries\CollectionService())->unlockItem($characterId, $itemId);
+        } catch (\Throwable $e) {
+            log_message('error', 'Collection unlock failed: {message}', ['message' => $e->getMessage()]);
+        }
     }
 
     /**
