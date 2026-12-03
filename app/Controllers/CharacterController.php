@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Cosmetics;
 use App\Models\CharacterModel;
 
 /**
@@ -28,6 +29,10 @@ class CharacterController extends Game
         return view('user/character', [
             'character' => $character,
             'seed'      => $this->statPayload($character),
+            'bgPath'    => Cosmetics::backgroundPath($character->profile_bg ?? null),
+            'avatarPath' => Cosmetics::avatarPath($character->profile_avatar ?? null),
+            'bgUrl'     => base_url(Cosmetics::backgroundPath($character->profile_bg ?? null)),
+            'avatarUrl' => base_url(Cosmetics::avatarPath($character->profile_avatar ?? null)),
         ]);
     }
 
@@ -215,6 +220,66 @@ class CharacterController extends Game
     }
 
     /**
+     * Смена фона/аватара профиля из доступных персонажу (AJAX).
+     * POST `/character/set-cosmetic` (дубль `user/character/cosmetic`).
+     * Параметры: `type` = background|avatar, `code` = ключ каталога Cosmetics::CATALOG.
+     */
+    public function setCosmetic()
+    {
+        $me = $this->currentCharacter();
+        if (! $me) {
+            return $this->unauthorized();
+        }
+
+        $type = (string) $this->request->getPost('type');
+        $code = trim((string) $this->request->getPost('code'));
+
+        if (! in_array($type, [Cosmetics::TYPE_BACKGROUND, Cosmetics::TYPE_AVATAR], true)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Неизвестный тип косметики']);
+        }
+
+        $cosmetic = Cosmetics::find($type, $code);
+        if ($cosmetic === null) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Такой косметики нет в каталоге']);
+        }
+
+        $db = db_connect();
+        $db->transBegin();
+        try {
+            $row = $db->query('SELECT id FROM characters WHERE id = ? FOR UPDATE', [(int) $me->id])->getRow();
+            if (! $row) {
+                throw new \RuntimeException('Character not found');
+            }
+
+            $field = $type === Cosmetics::TYPE_AVATAR ? 'profile_avatar' : 'profile_bg';
+            $db->table('characters')->where('id', (int) $row->id)->update([$field => $cosmetic['path']]);
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Cosmetic update failed');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Cosmetic update failed: {message}', ['message' => $e->getMessage()]);
+
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Не удалось сменить косметику']);
+        }
+
+        $fresh = (new CharacterModel())->find($me->id);
+        $label = $type === Cosmetics::TYPE_AVATAR ? 'Аватар' : 'Фон';
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => $label . ' изменён: ' . $cosmetic['name'],
+            'type'    => $type,
+            'code'    => $code,
+            'path'    => $cosmetic['path'],
+            'url'     => base_url($cosmetic['path']),
+            'character' => $this->statPayload($fresh),
+        ]);
+    }
+
+    /**
      * Атомарное списание изумрудов вместе с целевым апдейтом (транзакция + FOR UPDATE).
      * Возвращает true при успехе либо строку с текстом ошибки.
      */
@@ -306,6 +371,14 @@ class CharacterController extends Game
                 'energy_percent' => min(100, (int) round($energy / $maxEn * 100)),
             ],
             'slots'       => $this->slotPayload($character),
+            'cosmetics'   => [
+                'bg'     => Cosmetics::backgroundPath($character->profile_bg ?? null),
+                'avatar' => Cosmetics::avatarPath($character->profile_avatar ?? null),
+                'options' => [
+                    Cosmetics::TYPE_BACKGROUND => Cosmetics::options(Cosmetics::TYPE_BACKGROUND, Cosmetics::backgroundPath($character->profile_bg ?? null)),
+                    Cosmetics::TYPE_AVATAR     => Cosmetics::options(Cosmetics::TYPE_AVATAR, Cosmetics::avatarPath($character->profile_avatar ?? null)),
+                ],
+            ],
         ];
     }
 

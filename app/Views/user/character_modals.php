@@ -79,6 +79,50 @@
         </div>
     </div>
 
+    <!-- Модалка: смена фона/аватара профиля (каталог косметики) -->
+    <div x-show="cosmeticOpen" x-cloak x-transition.opacity.duration.150ms
+        class="fixed inset-0 z-[120] flex items-center justify-center px-4 py-6 bg-black/70" @click.self="cosmeticOpen = false">
+        <div class="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-xl bg-[#141414] border border-neutral-800 shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-neutral-800">
+                <h3 class="text-lg font-bold text-neutral-100" x-text="cosmeticType === 'avatar' ? 'Сменить аватар' : 'Сменить фон'"></h3>
+                <button type="button" @click="cosmeticOpen = false" class="w-8 h-8 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-300" aria-label="Закрыть">×</button>
+            </div>
+            <div class="no-scrollbar overflow-y-auto px-5 py-4">
+                <p class="text-xs text-neutral-500 mb-3">Доступно из вашей коллекции. Скоро — открытие новых фонов и аватаров в сундуках.</p>
+                <div class="grid gap-3" :class="cosmeticType === 'avatar' ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2'">
+                    <template x-for="opt in cosmeticOptions" :key="opt.code">
+                        <button type="button" @click="applyCosmetic(opt)"
+                            :disabled="cosmeticBusy"
+                            class="group relative text-left rounded-xl overflow-hidden border transition-colors"
+                            :class="opt.active ? 'border-[#f8b896] ring-1 ring-[#f8b896]' : 'border-neutral-800 hover:border-neutral-600'"
+                            :style="cosmeticType === 'bg'
+                                ? 'background-image: linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0.15)), url(' + cosmeticThumb(opt) + '); background-size: cover; background-position: center; min-height: 6.5rem;'
+                                : 'background: #171717;'">
+                            <template x-if="cosmeticType === 'avatar'">
+                                <div class="flex flex-col items-center justify-center gap-1.5 py-4">
+                                    <img :src="cosmeticThumb(opt)" class="w-16 h-16 object-contain" style="image-rendering: pixelated;" alt="">
+                                    <span class="text-xs font-semibold text-neutral-200" x-text="opt.name"></span>
+                                    <span class="text-[10px] uppercase tracking-wider text-neutral-500" x-text="opt.rarity"></span>
+                                </div>
+                            </template>
+                            <template x-if="cosmeticType === 'bg'">
+                                <div class="flex flex-col justify-end h-full p-3" style="min-height: 6.5rem;">
+                                    <span class="text-sm font-semibold text-white drop-shadow" x-text="opt.name"></span>
+                                    <span class="text-[10px] uppercase tracking-wider text-neutral-300" x-text="opt.rarity"></span>
+                                </div>
+                            </template>
+                            <span x-show="opt.active" class="absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#f8b896] text-neutral-900">Выбрано</span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 px-5 py-3 border-t border-neutral-800">
+                <button type="button" @click="cosmeticOpen = false"
+                    class="px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-sm font-semibold text-neutral-200">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Модалка: подтверждение распределения -->
     <div x-show="doneOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/70" @click.self="doneOpen = false">
         <div class="w-full max-w-sm rounded-xl bg-neutral-900 border border-neutral-800 shadow-2xl p-5 text-center">

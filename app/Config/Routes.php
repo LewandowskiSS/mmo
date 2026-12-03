@@ -27,6 +27,11 @@ $routes->post('user/character/motto', 'CharacterController::motto');
 $routes->post('user/character/rename', 'CharacterController::rename');
 $routes->post('user/character/number', 'CharacterController::number');
 
+// Косметика профиля (фоны и аватары): смена из доступного каталога
+$routes->post('character/set-cosmetic', 'CharacterController::setCosmetic');
+$routes->post('user/character/cosmetic', 'CharacterController::setCosmetic');
+$routes->get('game/character', 'CharacterController::index');
+
 // Авторизация
 $routes->get('login', 'Auth::login');
 $routes->post('login', 'Auth::login');

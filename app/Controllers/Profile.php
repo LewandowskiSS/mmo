@@ -49,6 +49,8 @@ class Profile extends BaseController
             'feed'       => $feed,
             'me'         => $me,
             'isOwn'      => $meId === (int) $character->id,
+            'profileBgUrl'     => base_url(\App\Libraries\Cosmetics::backgroundPath($character->profile_bg ?? null)),
+            'profileAvatarUrl' => base_url(\App\Libraries\Cosmetics::avatarPath($character->profile_avatar ?? null)),
             'effectiveAttack'  => $effectiveAttack,
             'effectiveDefense' => $effectiveDefense,
             'xpPercent'  => min(100, (int) round($character->xp / max(1, 50 + ($character->level - 1) * 25) * 100)),

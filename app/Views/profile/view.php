@@ -45,6 +45,35 @@ $numShort = function ($n): string {
 ?>
 
 <div class="space-y-6" x-data="{ tab: 'profile', bioEdit: false }">
+    <!-- Баннер профиля: фон персонажа + наезжающая круглая аватарка -->
+    <div class="relative">
+        <div class="relative h-56 md:h-64 rounded-2xl overflow-hidden border border-neutral-800"
+            style="background-image: linear-gradient(0deg, rgba(0,0,0,0.5) 0%, rgba(255,255,255,0.15) 100%), url('<?= esc($profileBgUrl ?? base_url('img/bg/default.png'), 'attr') ?>'); background-size: cover; background-position: center;">
+            <div class="absolute bottom-4 right-4 flex items-center gap-2">
+                <?php if ($isOwn): ?>
+                    <a href="<?= base_url('user/character') ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 backdrop-blur border border-white/15 text-neutral-100 text-xs font-semibold transition-colors">Настроить</a>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <div class="relative -mt-12 md:-mt-14 pl-4 md:pl-6 flex items-end gap-4">
+            <div class="relative w-24 h-24 md:w-28 md:h-28 rounded-full overflow-hidden border-2 border-neutral-800 shrink-0 shadow-xl shadow-black/50"
+                style="background-image: linear-gradient(0deg, rgba(0,0,0,0.45) 0%, rgba(255,255,255,0.1) 100%), url('<?= esc($profileBgUrl ?? base_url('img/bg/default.png'), 'attr') ?>'); background-size: cover; background-position: center;">
+                <img src="<?= esc($profileAvatarUrl ?? base_url('img/avatars/default.png'), 'attr') ?>"
+                    class="absolute inset-0 w-full h-full object-contain p-1" style="image-rendering: pixelated;" alt="Аватар <?= esc($character->name, 'attr') ?>">
+            </div>
+            <div class="pb-1 min-w-0">
+                <p class="text-xl md:text-2xl font-bold text-emerald-400 truncate"><?= esc($character->name) ?> <span class="text-neutral-400 font-mono text-base">#<?= esc($character->tag) ?></span></p>
+                <p class="text-sm text-neutral-300 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>Уровень <span id="pf-level"><?= (int) $character->level ?></span></span>
+                    <span class="inline-flex items-center gap-1.5 text-neutral-400">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]"></span>В сети
+                    </span>
+                </p>
+            </div>
+        </div>
+    </div>
+
     <div class="flex flex-wrap gap-1 text-sm">
         <?php foreach (['profile' => 'Профиль', 'stats' => 'Статистика', 'equipped' => 'Экипировано', 'awards' => 'Награды (WIP)', 'showcase' => 'Витрина (WIP)'] as $key => $title): ?>
             <button type="button" @click="tab = '<?= $key ?>'"
@@ -55,19 +84,11 @@ $numShort = function ($n): string {
 
     <!-- ВКЛАДКА PROFILE -->
     <div x-show="tab === 'profile'" class="space-y-6">
-        <div class="relative rounded-2xl overflow-hidden border border-slate-700">
-            <div class="absolute inset-0 bg-gradient-to-br from-indigo-600/50 via-purple-600/30 to-slate-900"></div>
-            <div class="relative p-6 flex items-center gap-5">
-                <div class="w-20 h-20 rounded-full bg-slate-900/80 border-2 border-slate-500 flex items-center justify-center text-4xl shrink-0">
-                    <?= $character->gender === 'female' ? '👩' : '🧔' ?>
-                </div>
-                <div>
-                    <p class="text-xl font-bold text-emerald-400"><?= esc($character->name) ?> <span class="text-slate-400 font-mono text-base">#<?= esc($character->tag) ?></span></p>
-                    <p class="text-sm text-slate-300 mt-1">Уровень <span id="pf-level"><?= (int) $character->level ?></span> · Опыт: <span id="pf-xp"><?= (int) $character->xp ?>/<?= $xpNeeded ?></span></p>
-                    <div class="mt-1 h-1.5 w-56 bg-slate-700 rounded-full overflow-hidden">
-                        <div id="pf-xpbar" class="h-full bg-purple-500" style="width: <?= min(100, (int) round($character->xp / max(1, $xpNeeded) * 100)) ?>%"></div>
-                    </div>
-                </div>
+        <div class="rounded-2xl bg-neutral-900 border border-neutral-800 px-6 py-4">
+            <p class="text-xs uppercase tracking-wider text-neutral-500 mb-1.5">Опыт</p>
+            <p class="text-sm text-neutral-300">Опыт: <span id="pf-xp"><?= (int) $character->xp ?>/<?= $xpNeeded ?></span></p>
+            <div class="mt-1.5 h-1.5 w-full bg-neutral-800 rounded-full overflow-hidden">
+                <div id="pf-xpbar" class="h-full bg-purple-500" style="width: <?= min(100, (int) round($character->xp / max(1, $xpNeeded) * 100)) ?>%"></div>
             </div>
         </div>
 

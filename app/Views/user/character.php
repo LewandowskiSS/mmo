@@ -20,22 +20,25 @@ window.__CHAR_SEED__ = <?= json_encode($seed, JSON_UNESCAPED_UNICODE | JSON_HEX_
         </a>
     </div>
 
-    <!-- Hero-баннер -->
-    <div class="relative z-20 bg-gradient-to-b from-neutral-800 via-neutral-900 to-neutral-950 border border-neutral-800 rounded-xl px-4 py-8">
-        <div class="mx-auto w-full max-w-md rounded-2xl bg-neutral-950/70 border border-neutral-800/80 backdrop-blur-sm px-6 py-6 text-center">
-            <div class="mx-auto w-20 h-20 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center overflow-hidden">
-                <img src="/img/misc/character.png" class="w-14 h-14 object-contain" alt="Аватар">
+    <!-- Hero-баннер: фон профиля + пиксельный аватар (косметика) -->
+    <div class="relative z-20 rounded-xl overflow-hidden border border-neutral-800 min-h-[15rem] flex items-center justify-center"
+        :style="heroBgStyle()">
+        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/35 to-black/20"></div>
+
+        <div class="relative z-10 mx-auto w-full max-w-md m-4 rounded-xl bg-black/30 backdrop-blur-md border border-white/10 px-6 py-6 text-center shadow-2xl shadow-black/40">
+            <div class="mx-auto w-20 h-20 rounded-full bg-neutral-950/70 border-2 border-neutral-800/80 flex items-center justify-center overflow-hidden">
+                <img :src="avatarUrl()" class="w-full h-full object-contain p-1" style="image-rendering: pixelated;" alt="Аватар">
             </div>
-            <div class="mt-3 text-lg font-bold text-neutral-100">
+            <div class="mt-3 text-lg font-bold text-neutral-100 drop-shadow">
                 <span x-text="name"></span><span class="text-neutral-400 font-mono">#<span x-text="tag"></span></span>
             </div>
-            <div class="text-sm text-neutral-400">Уровень <span x-text="level"></span></div>
+            <div class="text-sm text-neutral-300">Уровень <span x-text="level"></span></div>
 
             <div class="mt-4 flex items-center justify-center gap-2">
                 <div class="relative">
                     <button type="button" @click="customizeOpen = !customizeOpen" @click.outside="customizeOpen = false"
                         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#f8b896] hover:bg-[#f5a67c] text-neutral-900 text-sm font-semibold transition-colors">
-                        Кастомизировать
+                        Настроить
                         <svg class="w-4 h-4 transition-transform" :class="customizeOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                     </button>
                     <div x-show="customizeOpen" x-cloak
@@ -45,13 +48,17 @@ window.__CHAR_SEED__ = <?= json_encode($seed, JSON_UNESCAPED_UNICODE | JSON_HEX_
                         x-transition:leave="transition ease-in duration-100 origin-top"
                         x-transition:leave-start="opacity-100 translate-y-0 scale-y-100"
                         x-transition:leave-end="opacity-0 -translate-y-1 scale-y-95"
-                        class="absolute left-0 mt-2 z-50 w-48 origin-top rounded-xl bg-neutral-900 border border-neutral-700/80 shadow-2xl overflow-hidden text-left">
+                        class="absolute left-0 mt-2 z-50 w-52 origin-top rounded-xl bg-neutral-900 border border-neutral-700/80 shadow-2xl overflow-hidden text-left">
+                        <button type="button" @click="openCosmetic('bg'); customizeOpen = false" class="w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Сменить фон</button>
+                        <button type="button" @click="openCosmetic('avatar'); customizeOpen = false" class="w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Сменить аватар</button>
+                        <div class="border-t border-neutral-800"></div>
+                        <button type="button" @click="openMotto(); customizeOpen = false" class="w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Девиз</button>
                         <button type="button" @click="openRename(); customizeOpen = false" class="w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Имя</button>
                         <button type="button" @click="openNumber(); customizeOpen = false" class="w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Номер</button>
                     </div>
                 </div>
                 <a :href="'/view/' + characterId"
-                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-neutral-200 text-sm font-semibold transition-colors">
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-neutral-900/70 hover:bg-neutral-800 backdrop-blur border border-white/10 text-neutral-200 text-sm font-semibold transition-colors">
                     Публичный профиль
                 </a>
             </div>

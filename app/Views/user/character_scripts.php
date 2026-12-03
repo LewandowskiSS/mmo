@@ -14,6 +14,11 @@ document.addEventListener('alpine:init', () => {
             skills: seed.skills || { mining_level: 1, crafting_level: 1 },
             progress: seed.progress || { hp: 0, max_hp: 1, hp_percent: 0, energy: 0, max_energy: 1, energy_percent: 0 },
             slots: seed.slots || [],
+            cosmetics: seed.cosmetics || { bg: 'img/bg/default.png', avatar: 'img/avatars/default.png', options: { background: [], avatar: [] } },
+
+            cosmeticOpen: false,
+            cosmeticType: 'bg',
+            cosmeticBusy: false,
 
             tabs: [
                 { key: 'person', label: 'Персонаж' },
@@ -68,6 +73,7 @@ document.addEventListener('alpine:init', () => {
                 this.skills = c.skills;
                 this.progress = c.progress;
                 if (c.slots) this.slots = c.slots;
+                if (c.cosmetics) this.cosmetics = c.cosmetics;
                 // Синхронизируем шапку/сайдбар с новым именем и номером.
                 const root = document.querySelector('[x-data^="layout("]');
                 const layout = root && window.Alpine ? Alpine.$data(root) : null;
@@ -85,7 +91,58 @@ document.addEventListener('alpine:init', () => {
                 this.renameOpen = false;
                 this.numberOpen = false;
                 this.doneOpen = false;
+                this.cosmeticOpen = false;
                 this.customizeOpen = false;
+            },
+
+            /* --- Косметика профиля: фон и пиксельный аватар --- */
+
+            assetUrl(path) {
+                return '/' + String(path || '').replace(/^\/+/, '');
+            },
+
+            heroBgStyle() {
+                const url = this.assetUrl(this.cosmetics.bg);
+                return 'background-image: linear-gradient(to left, rgba(0,0,0,0.1), rgba(0,0,0,0.6)), url(' +
+                    JSON.stringify(url) + '); background-size: cover; background-position: center;';
+            },
+
+            avatarUrl() {
+                return this.assetUrl(this.cosmetics.avatar);
+            },
+
+            cosmeticThumb(opt) {
+                return opt && opt.path ? this.assetUrl(opt.path) : this.avatarUrl();
+            },
+
+            get cosmeticOptions() {
+                const type = this.cosmeticType === 'avatar' ? 'avatar' : 'background';
+                return (this.cosmetics.options && this.cosmetics.options[type]) || [];
+            },
+
+            openCosmetic(kind) {
+                this.customizeOpen = false;
+                this.cosmeticType = kind === 'avatar' ? 'avatar' : 'bg';
+                this.cosmeticOpen = true;
+            },
+
+            async applyCosmetic(opt) {
+                if (!opt || opt.active) { this.cosmeticOpen = false; return; }
+                if (this.cosmeticBusy) return;
+                this.cosmeticBusy = true;
+                try {
+                    const type = this.cosmeticType === 'avatar' ? 'avatar' : 'background';
+                    const data = await Game.post('/character/set-cosmetic', { type: type, code: opt.code }, 0);
+                    Game.toast(data.message || 'Готово', data.success ? 'success' : 'error');
+                    if (data.success) {
+                        this.applyCharacter(data.character);
+                        this.cosmeticOpen = false;
+                    }
+                } catch (e) {
+                    Game.toast('Ошибка соединения', 'error');
+                } finally {
+                    this.cosmeticBusy = false;
+                }
             },
 
             openAllocate(stat) {
