@@ -136,6 +136,11 @@ document.addEventListener('alpine:init', () => {
                     Game.toast(data.message || 'Готово', data.success ? 'success' : 'error');
                     if (data.success) {
                         this.applyCharacter(data.character);
+                        // Мини-карточка в сайдбаре обновляется без перезагрузки
+                        Game.applyCosmetics({ type: data.type, code: data.code, path: data.path, ...(data.character && data.character.cosmetics ? {
+                            profile_bg: data.character.cosmetics.bg,
+                            profile_avatar: data.character.cosmetics.avatar,
+                        } : {}) });
                         this.cosmeticOpen = false;
                     }
                 } catch (e) {

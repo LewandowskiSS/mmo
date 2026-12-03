@@ -87,6 +87,11 @@ abstract class BaseController extends Controller
                 // Снаряжение учитывается в итоговых статах виджета «Характеристики».
                 $equippedStats = self::equippedStatTotals((int) $character->id);
 
+                // Косметика профиля для карточки в сайдбаре. Фолбэк через Cosmetics:
+                // колонки могут отсутствовать (старые данные) — подставляются пути по умолчанию.
+                $profileBg     = \App\Libraries\Cosmetics::backgroundPath($character->profile_bg ?? null);
+                $profileAvatar = \App\Libraries\Cosmetics::avatarPath($character->profile_avatar ?? null);
+
                 self::$layoutData = [
                     'characterName'      => $character->name,
                     'characterTag'       => $character->tag ?? '0000',
@@ -118,6 +123,8 @@ abstract class BaseController extends Controller
                     'characterQuests'    => (int) ($character->quests_done ?? 0),
                     'characterChests'    => (int) ($character->chests_opened ?? 0),
                     'userId'             => (int) session()->get('user_id'),
+                    'characterProfileBg'     => $profileBg,
+                    'characterProfileAvatar' => $profileAvatar,
                     'hasClaimableTasks'  => $hasClaimableTasks,
                 ];
             }

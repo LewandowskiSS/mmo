@@ -137,6 +137,33 @@ class Cosmetics
         return $path;
     }
 
+    /**
+     * Безопасное значение для inline-атрибута `style="...url('...')"` в шаблонах.
+     * Путь идёт через строгий `resolvePath()` (белый список каталогов, запрет `..`,
+     * проверка `is_file()`), затем экранируется `esc(..., 'attr')`, а кавычки/скобки
+     * процентно-кодируются — подставить CSS/URL через поле косметики нельзя.
+     */
+    public static function cssUrl(?string $path, string $type = self::TYPE_BACKGROUND): string
+    {
+        $safe = self::resolvePath((string) $path, $type);
+        $safe = str_replace(["'", '"', '(', ')', '\\'], ['%27', '%22', '%28', '%29', '%5C'], $safe);
+
+        return esc($safe, 'attr');
+    }
+
+    /**
+     * Полностью собранное значение inline-стиля баннера (градиент + url()).
+     * Возвращает готовую строку для атрибута `style`; путь проходит строгий
+     * `resolvePath()` и процентное кодирование опасных для CSS символов.
+     */
+    public static function backgroundStyle(?string $path, string $gradient): string
+    {
+        $safe = self::resolvePath((string) $path, self::TYPE_BACKGROUND);
+        $safe = str_replace(["'", '"', '(', ')', '\\', '&'], ['%27', '%22', '%28', '%29', '%5C', '%26'], $safe);
+
+        return $gradient . "url('" . $safe . "'); background-size: cover; background-position: center;";
+    }
+
     /** Путь фона персонажа для шаблона/JSON (с фолбэком на default). */
     public static function backgroundPath(?string $path): string
     {

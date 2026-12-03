@@ -267,6 +267,8 @@
     'quests'    => (int) (\App\Controllers\BaseController::$layoutData['characterQuests'] ?? 0),
     'chests'    => (int) (\App\Controllers\BaseController::$layoutData['characterChests'] ?? 0),
     'userId'    => (int) (\App\Controllers\BaseController::$layoutData['userId'] ?? 0),
+    'profileBg' => \App\Libraries\Cosmetics::backgroundPath(\App\Controllers\BaseController::$layoutData['characterProfileBg'] ?? null),
+    'profileAvatar' => \App\Libraries\Cosmetics::avatarPath(\App\Controllers\BaseController::$layoutData['characterProfileAvatar'] ?? null),
 ]), ENT_QUOTES, 'UTF-8') ?>)">
 
     <!-- SVG sprite: sidebar action icons -->
@@ -311,15 +313,24 @@
 
         <!-- Sidebar top wrapper (relative for overlay panel) -->
         <div class="relative" x-show="!sidebarCollapsed || sidebarMobile" x-cloak @click.outside="closeStats()" @keydown.escape.window="closeStats()">
-            <!-- Player banner (click toggles overlay panel) -->
-            <button type="button" class="w-full flex items-center gap-2 px-4 py-3 border-b border-slate-700 cursor-pointer hover:bg-slate-700/50 transition-colors"
+            <!-- Player banner (click toggles overlay panel): фон профиля + пиксельный аватар -->
+            <button type="button" class="group relative w-full block pl-2 pr-1.5 py-2.5 border-b border-slate-700 cursor-pointer overflow-hidden text-left transition-colors"
+                data-sidebar-profile-bg
+                data-sidebar-profile-avatar
+                :style="sidebarBgStyle()"
                 @click="toggleStats()" :aria-expanded="statsOpen" aria-controls="profile-panel">
-                <img src="/img/misc/character.png" class="w-8 h-8 rounded-full" alt="avatar">
-                <div class="flex flex-col min-w-0 text-left">
-                    <div class="text-white font-semibold truncate" x-text="st.name + '#' + st.tag"></div>
-                    <div class="text-xs text-slate-400">Lv. <span x-text="st.level"></span></div>
-                </div>
-                <svg class="ml-auto w-4 h-4 text-slate-400 transition-transform" :class="statsOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                <span class="absolute inset-0 bg-black/20 group-hover:bg-black/5 transition-colors pointer-events-none"></span>
+                <span class="relative z-10 flex items-center gap-1.5">
+                    <span class="w-9 h-9 shrink-0 rounded-full bg-neutral-950/75 border-2 border-white/25 shadow-lg shadow-black/40 flex items-center justify-center overflow-hidden ring-1 ring-black/40">
+                        <img :src="avatarSrc(st.profileAvatar)" class="w-full h-full object-contain p-0.5"
+                            style="image-rendering: pixelated;" alt="" data-sidebar-profile-avatar-img>
+                    </span>
+                    <span class="flex flex-col min-w-0 leading-tight">
+                        <span class="text-[13px] text-white font-bold truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]" x-text="st.name + '#' + st.tag"></span>
+                        <span class="text-[11px] text-slate-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">Lv. <span class="font-semibold text-white" x-text="st.level"></span></span>
+                    </span>
+                    <svg class="ml-auto w-3.5 h-3.5 shrink-0 text-slate-200 drop-shadow transition-transform" :class="statsOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </span>
             </button>
 
             <!-- Stats overlay panel (hidden by default, overlays buttons/nav) -->

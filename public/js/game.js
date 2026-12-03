@@ -157,6 +157,38 @@ if (window.Swal && Swal.defaults) {
         return String(Math.floor((num / 1e9) * 1000) / 1000) + 'млрд';
     }
 
+    /**
+     * Обновить косметику профиля (фон/аватар) в сайдбаре без перезагрузки.
+     * Вызывать после успешного POST /character/set-cosmetic; также
+     * принимает полный объект state персонажа (снимает значения из него).
+     */
+    function applyCosmetics(stateOrData) {
+        if (!stateOrData) return;
+        const bg     = stateOrData.profile_bg || 'img/bg/default.png';
+        const avatar = stateOrData.profile_avatar || 'img/avatars/default.png';
+
+        // Alpine-компонент лейаута: реактивно переключает :style/:src в шапке сайдбара
+        const root = document.querySelector('[x-data^="layout("]');
+        const layoutComponent = root && window.Alpine ? Alpine.$data(root) : null;
+        if (layoutComponent && layoutComponent.st) {
+            layoutComponent.st.profileBg = bg;
+            layoutComponent.st.profileAvatar = avatar;
+        }
+
+        // Фолбэк без Alpine: правим DOM напрямую
+        const card = document.querySelector('[data-sidebar-profile-bg]');
+        if (card) {
+            card.style.backgroundImage = 'linear-gradient(90deg, rgba(15,15,15,0.55) 0%, rgba(15,15,15,0.25) 60%, rgba(15,15,15,0.6) 100%), url("' +
+                ('/' + String(bg).replace(/^\/+/, '')) + '")';
+            card.style.backgroundSize = 'cover';
+            card.style.backgroundPosition = 'center';
+        }
+        const avatarEl = document.querySelector('[data-sidebar-profile-avatar-img]');
+        if (avatarEl) {
+            avatarEl.src = '/' + String(avatar).replace(/^\/+/, '');
+        }
+    }
+
     // Обновить статы персонажа на панели по объекту state
     function updateState(s) {
         if (!s) return;
@@ -198,6 +230,7 @@ if (window.Swal && Swal.defaults) {
         setText('st-gold', formatCurrency(s.gold), s.gold);
         if (s.bank !== undefined) setText('st-bank', formatCurrency(s.bank), s.bank);
         if (s.diamonds !== undefined) setText('st-diamonds', formatCurrency(s.diamonds), s.diamonds);
+        if (s.profile_bg || s.profile_avatar) applyCosmetics(s);
         window.dispatchEvent(new CustomEvent('character-state', { detail: s }));
         setText('st-hp', s.hp + ' / ' + s.max_hp);
         setBar('bar-hp', s.max_hp ? (s.hp / s.max_hp * 100) : 0);
@@ -236,7 +269,7 @@ if (window.Swal && Swal.defaults) {
     window.addEventListener('focus', () => refreshCsrf());
 
     window.Game = {
-        csrfToken, refreshCsrf, syncCsrf, setCsrf, post, get, toast, updateState, COOLDOWN_MS,
+        csrfToken, refreshCsrf, syncCsrf, setCsrf, post, get, toast, updateState, applyCosmetics, COOLDOWN_MS,
         fmt: formatCurrency,
         isImage: (e) => typeof e === 'string' && e.startsWith('/'),
     };
@@ -290,6 +323,26 @@ function layout(seed = {}) {
             userId: seed.userId || 0,
             nextEnergyIn: seed.nextEnergyIn || 0,
             hpNextIn: seed.hpNextIn || 0,
+            profileBg: seed.profileBg || 'img/bg/default.png',
+            profileAvatar: seed.profileAvatar || 'img/avatars/default.png',
+        },
+
+        /** Путь ассета (public/) → URL для <img>/background-image. */
+        assetSrc(path) {
+            return '/' + String(path || '').replace(/^\/+/, '');
+        },
+
+        /** Фон мини-карточки в сайдбаре: мягкий тёмный градиент поверх profile_bg
+         *  (левая часть темнее — под аватаром и ником текст остаётся читаемым). */
+        sidebarBgStyle() {
+            const url = this.assetSrc(this.st.profileBg);
+            return 'background-image: linear-gradient(90deg, rgba(15,15,15,0.55) 0%, rgba(15,15,15,0.25) 60%, rgba(15,15,15,0.6) 100%), url(' +
+                JSON.stringify(url) + '); background-size: cover; background-position: center;';
+        },
+
+        /** Аватар мини-карточки (пиксельный спрайт с фолбэком на базовый). */
+        avatarSrc(path) {
+            return this.assetSrc(path || this.st.profileAvatar || 'img/avatars/default.png');
         },
 
         // Форматирование валют в панели профиля (млн/млрд) — единый форматтер из game.js
@@ -419,6 +472,9 @@ function layout(seed = {}) {
                 this.st.userId = s.user_id || this.st.userId || 0;
                 this.st.nextEnergyIn = s.next_energy_in || 0;
                 this.st.hpNextIn = s.hp_next_in || 0;
+                // Косметика профиля: мини-карточка в сайдбаре обновляется без перезагрузки
+                if (s.profile_bg) this.st.profileBg = s.profile_bg;
+                if (s.profile_avatar) this.st.profileAvatar = s.profile_avatar;
         },
     };
 }

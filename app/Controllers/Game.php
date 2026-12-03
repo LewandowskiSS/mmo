@@ -802,6 +802,12 @@ class Game extends BaseController
                 return $this->response->setJSON(['success' => false, 'message' => 'Предмет не найден или экипирован']);
             }
 
+            // Заблокированный предмет нельзя перемещать (как и продавать/выставлять).
+            if ($sourceTable === 'inventory' && (int) ($source->is_locked ?? 0) === 1) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Предмет заблокирован — снимите блокировку в инвентаре']);
+            }
+
             $quantity = min($quantity, (int) $source->quantity);
             $targetBuilder = $db->table($targetTable)
                 ->where('character_id', $character->id)
@@ -977,42 +983,69 @@ class Game extends BaseController
         }
 
         $invId = (int) $this->request->getPost('inv_id');
-        $inv   = (new InventoryModel())->where('id', $invId)->where('character_id', $character->id)->first();
 
-        if (! $inv) {
-            return $this->response->setJSON(['success' => false, 'message' => 'Предмет не найден']);
-        }
-
-        $item = (new ItemModel())->find($inv->item_id);
-
-        if ($item->type !== 'consumable') {
-            return $this->response->setJSON(['success' => false, 'message' => 'Этот предмет нельзя использовать']);
-        }
-
-        $charModel = new CharacterModel();
-
-        if ($item->stat === 'hp') {
-            $newHp = min($character->max_hp, $character->hp + (int) $item->value);
-            $data  = ['hp' => $newHp];
-            if ($newHp >= $character->max_hp) {
-                $data['last_hp_at'] = null;
+        $db = db_connect();
+        $db->transBegin();
+        try {
+            // Блокировка строки слота: два параллельных запроса не съедят один и тот же стак.
+            $inv = $db->query('SELECT * FROM inventory WHERE id = ? AND character_id = ? FOR UPDATE', [$invId, (int) $character->id])->getRow();
+            if (! $inv) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Предмет не найден']);
             }
-            $charModel->update($character->id, $data);
-        } elseif ($item->stat === 'energy') {
-            $newEnergy = min($character->max_energy, $character->energy + (int) $item->value);
-            $charModel->update($character->id, ['energy' => $newEnergy, 'last_energy_at' => date('Y-m-d H:i:s')]);
-        }
 
-        if ($inv->quantity > 1) {
-            (new InventoryModel())->update($inv->id, ['quantity' => $inv->quantity - 1]);
-        } else {
-            (new InventoryModel())->delete($inv->id);
+            $item = (new ItemModel())->find($inv->item_id);
+            if (! $item || $item->type !== 'consumable') {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Этот предмет нельзя использовать']);
+            }
+
+            $char = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [(int) $character->id])->getRow();
+            if (! $char) {
+                throw new \RuntimeException('Character not found');
+            }
+
+            if ($item->stat === 'hp') {
+                $newHp = min((int) $char->max_hp, (int) $char->hp + (int) $item->value);
+                $data  = ['hp' => $newHp];
+                if ($newHp >= (int) $char->max_hp) {
+                    $data['last_hp_at'] = null;
+                }
+                $db->table('characters')->where('id', (int) $char->id)->update($data);
+            } elseif ($item->stat === 'energy') {
+                $newEnergy = min((int) $char->max_energy, (int) $char->energy + (int) $item->value);
+                $db->table('characters')->where('id', (int) $char->id)->update([
+                    'energy'        => $newEnergy,
+                    'last_energy_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Этот предмет нельзя использовать']);
+            }
+
+            if ((int) $inv->quantity > 1) {
+                $db->table('inventory')->where('id', $inv->id)->update([
+                    'quantity'   => (int) $inv->quantity - 1,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                $db->table('inventory')->where('id', $inv->id)->delete();
+            }
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Consumable update failed');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Use item failed: {message}', ['message' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Не удалось использовать предмет']);
         }
 
         return $this->response->setJSON([
             'success' => true,
             'message' => 'Использовано: ' . $this->iconPrefix($item->emoji) . $item->name,
-            'state'   => $this->characterState($character),
+            'state'   => $this->characterState((new CharacterModel())->find($character->id)),
         ]);
     }
 
@@ -1025,49 +1058,70 @@ class Game extends BaseController
         }
 
         $invId = (int) $this->request->getPost('inv_id');
-        $inventory = new InventoryModel();
-        $inv = $inventory
-            ->where('id', $invId)
-            ->where('character_id', $character->id)
-            ->first();
 
-        if (! $inv) {
-            return $this->response->setJSON(['success' => false, 'message' => 'Предмет не найден']);
+        $db = db_connect();
+        $db->transBegin();
+        try {
+            // Блокировка слота и строки персонажа: параллельные продажи/использование
+            // одного стака больше не могут начислить золото дважды.
+            $inv = $db->query('SELECT * FROM inventory WHERE id = ? AND character_id = ? FOR UPDATE', [$invId, (int) $character->id])->getRow();
+            if (! $inv) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Предмет не найден']);
+            }
+            if ((int) $inv->equipped === 1) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Сначала сними предмет']);
+            }
+            if ((int) ($inv->is_locked ?? 0) === 1) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Предмет заблокирован — снимите блокировку']);
+            }
+
+            $item = (new ItemModel())->find($inv->item_id);
+            if (! $item) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Предмет не найден']);
+            }
+
+            $char = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [(int) $character->id])->getRow();
+            if (! $char) {
+                throw new \RuntimeException('Character not found');
+            }
+
+            $maxQty   = (int) $inv->quantity;
+            $quantity = (int) ($this->request->getPost('quantity') ?: 1);
+            $quantity = max(1, min($quantity, $maxQty));
+
+            $price = $this->sellPrice($item, $inv) * $quantity;
+
+            if ($quantity < $maxQty) {
+                $db->table('inventory')->where('id', $inv->id)->update([
+                    'quantity'   => $maxQty - $quantity,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                $db->table('inventory')->where('id', $inv->id)->delete();
+            }
+
+            $db->table('characters')->where('id', (int) $char->id)->update([
+                'gold' => (int) $char->gold + $price,
+            ]);
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Sell update failed');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Sell item failed: {message}', ['message' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Не удалось продать предмет']);
         }
-
-        if ((int) $inv->equipped === 1) {
-            return $this->response->setJSON(['success' => false, 'message' => 'Сначала сними предмет']);
-        }
-
-        if ((int) ($inv->is_locked ?? 0) === 1) {
-            return $this->response->setJSON(['success' => false, 'message' => 'Предмет заблокирован — снимите блокировку']);
-        }
-
-        $item = (new ItemModel())->find($inv->item_id);
-        if (! $item) {
-            return $this->response->setJSON(['success' => false, 'message' => 'Предмет не найден']);
-        }
-
-        $maxQty   = (int) $inv->quantity;
-        $quantity = (int) ($this->request->getPost('quantity') ?: 1);
-        $quantity = max(1, min($quantity, $maxQty));
-
-        $price = $this->sellPrice($item, $inv) * $quantity;
-
-        if ($quantity < $maxQty) {
-            $inventory->update($inv->id, ['quantity' => $maxQty - $quantity]);
-        } else {
-            $inventory->delete($inv->id);
-        }
-
-        (new CharacterModel())->update($character->id, [
-            'gold' => (int) $character->gold + $price,
-        ]);
 
         return $this->response->setJSON([
             'success' => true,
             'message' => 'Продано: ' . $this->iconPrefix($item->emoji) . "{$item->name} (+{$price} золота)",
-            'state'   => $this->characterState($character),
+            'state'   => $this->characterState((new CharacterModel())->find($character->id)),
         ]);
     }
 
@@ -2534,6 +2588,9 @@ class Game extends BaseController
             'player_kills'   => (int) ($character->player_kills ?? 0),
             'chests_opened'  => (int) ($character->chests_opened ?? 0),
             'user_id'        => (int) ($character->user_id ?? 0),
+            // Косметика профиля (карточка в сайдбаре обновляется без перезагрузки)
+            'profile_bg'     => \App\Libraries\Cosmetics::backgroundPath($character->profile_bg ?? null),
+            'profile_avatar' => \App\Libraries\Cosmetics::avatarPath($character->profile_avatar ?? null),
         ];
     }
 

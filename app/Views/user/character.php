@@ -20,12 +20,15 @@ window.__CHAR_SEED__ = <?= json_encode($seed, JSON_UNESCAPED_UNICODE | JSON_HEX_
         </a>
     </div>
 
-    <!-- Hero-баннер: фон профиля + пиксельный аватар (косметика) -->
-    <div class="relative z-20 rounded-xl overflow-hidden border border-neutral-800 min-h-[15rem] flex items-center justify-center"
-        :style="heroBgStyle()">
-        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/35 to-black/20"></div>
+    <!-- Hero-баннер: фон профиля + пиксельный аватар (косметика).
+         Срезание углов живёт на отдельном фоновом слое, чтобы не клипать
+         выпадающее меню «Настроить»; сам баннер — relative без overflow-hidden. -->
+    <div class="relative z-20 rounded-xl border border-neutral-800 min-h-[15rem] flex items-center justify-center">
+        <div class="absolute inset-0 rounded-xl overflow-hidden pointer-events-none" :style="heroBgStyle()">
+            <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/35 to-black/20"></div>
+        </div>
 
-        <div class="relative z-10 mx-auto w-full max-w-md m-4 rounded-xl bg-black/30 backdrop-blur-md border border-white/10 px-6 py-6 text-center shadow-2xl shadow-black/40">
+        <div class="relative z-30 mx-auto w-full max-w-md m-4 rounded-xl bg-black/30 backdrop-blur-md border border-white/10 px-6 py-6 text-center shadow-2xl shadow-black/40">
             <div class="mx-auto w-20 h-20 rounded-full bg-neutral-950/70 border-2 border-neutral-800/80 flex items-center justify-center overflow-hidden">
                 <img :src="avatarUrl()" class="w-full h-full object-contain p-1" style="image-rendering: pixelated;" alt="Аватар">
             </div>
@@ -35,7 +38,7 @@ window.__CHAR_SEED__ = <?= json_encode($seed, JSON_UNESCAPED_UNICODE | JSON_HEX_
             <div class="text-sm text-neutral-300">Уровень <span x-text="level"></span></div>
 
             <div class="mt-4 flex items-center justify-center gap-2">
-                <div class="relative">
+                <div class="relative z-50">
                     <button type="button" @click="customizeOpen = !customizeOpen" @click.outside="customizeOpen = false"
                         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#f8b896] hover:bg-[#f5a67c] text-neutral-900 text-sm font-semibold transition-colors">
                         Настроить

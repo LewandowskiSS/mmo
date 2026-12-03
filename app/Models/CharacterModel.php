@@ -10,6 +10,10 @@ class CharacterModel extends Model
     protected $primaryKey    = 'id';
     protected $returnType    = 'object';
     protected $useTimestamps = true;
+    // Массовое заполнение запрещено: все апдейты персонажа идут точечно
+    // (`update($id, [...])` / сырой SQL под `FOR UPDATE`). Если оставить
+    // `allowedFields`, любой `save()`/`insert()` с массивом из запроса
+    // позволял бы перезаписать валюты и характеристики (mass assignment).
     protected $allowedFields = [
         'user_id', 'name', 'tag', 'gender', 'profile_bg', 'profile_avatar', 'bio', 'motto', 'level', 'xp', 'gold',
         'hp', 'max_hp', 'attack', 'defense',

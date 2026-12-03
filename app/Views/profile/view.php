@@ -48,7 +48,7 @@ $numShort = function ($n): string {
     <!-- Баннер профиля: фон персонажа + наезжающая круглая аватарка -->
     <div class="relative">
         <div class="relative h-56 md:h-64 rounded-2xl overflow-hidden border border-neutral-800"
-            style="background-image: linear-gradient(0deg, rgba(0,0,0,0.5) 0%, rgba(255,255,255,0.15) 100%), url('<?= esc($profileBgUrl ?? base_url('img/bg/default.png'), 'attr') ?>'); background-size: cover; background-position: center;">
+            style="<?= \App\Libraries\Cosmetics::backgroundStyle($character->profile_bg ?? null, 'background-image: linear-gradient(0deg, rgba(0,0,0,0.5) 0%, rgba(255,255,255,0.15) 100%), ') ?>">
             <div class="absolute bottom-4 right-4 flex items-center gap-2">
                 <?php if ($isOwn): ?>
                     <a href="<?= base_url('user/character') ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 backdrop-blur border border-white/15 text-neutral-100 text-xs font-semibold transition-colors">Настроить</a>
@@ -58,7 +58,7 @@ $numShort = function ($n): string {
 
         <div class="relative -mt-12 md:-mt-14 pl-4 md:pl-6 flex items-end gap-4">
             <div class="relative w-24 h-24 md:w-28 md:h-28 rounded-full overflow-hidden border-2 border-neutral-800 shrink-0 shadow-xl shadow-black/50"
-                style="background-image: linear-gradient(0deg, rgba(0,0,0,0.45) 0%, rgba(255,255,255,0.1) 100%), url('<?= esc($profileBgUrl ?? base_url('img/bg/default.png'), 'attr') ?>'); background-size: cover; background-position: center;">
+                style="<?= \App\Libraries\Cosmetics::backgroundStyle($character->profile_bg ?? null, 'background-image: linear-gradient(0deg, rgba(0,0,0,0.45) 0%, rgba(255,255,255,0.1) 100%), ') ?>">
                 <img src="<?= esc($profileAvatarUrl ?? base_url('img/avatars/default.png'), 'attr') ?>"
                     class="absolute inset-0 w-full h-full object-contain p-1" style="image-rendering: pixelated;" alt="Аватар <?= esc($character->name, 'attr') ?>">
             </div>

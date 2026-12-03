@@ -977,7 +977,12 @@ function inventoryPage(sellableIds = [], initial = {}) {
         const action = btn.dataset.action;
 
         if (action === 'sell') {
-            const name = btn.dataset.name || 'предмет';
+            // Название приходит из data-атрибута и вставляется в HTML модалки:
+            // строгое экранирование исключает XSS через имя предмета.
+            const escapeHtml = (str) => String(str == null ? '' : str).replace(/[&<>"']/g, (ch) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+            }[ch]));
+            const name = escapeHtml(btn.dataset.name || 'предмет');
             const price = parseInt(btn.dataset.price || '0', 10);
             const qty = parseInt(btn.dataset.qty || '1', 10);
             const color = rarityColors[btn.dataset.rarity] || '#e2e8f0';
