@@ -90,6 +90,11 @@ class CollectionService
     {
         $this->unlockCosmetic($characterId, self::TYPE_BACKGROUND, 'bg_default', $db);
         $this->unlockCosmetic($characterId, self::TYPE_AVATAR, 'avatar_default', $db);
+
+        // Фоны стартового набора (`is_default = 1` в каталоге Cosmetics).
+        foreach (Cosmetics::defaultCodes(self::TYPE_BACKGROUND) as $code) {
+            $this->unlockCosmetic($characterId, self::TYPE_BACKGROUND, $code, $db);
+        }
     }
 
     /** Открыт ли предмет у персонажа. */

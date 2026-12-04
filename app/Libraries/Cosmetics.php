@@ -24,7 +24,7 @@ class Cosmetics
     /** Разрешённые каталоги (защита от подстановки произвольных путей). */
     public const ALLOWED_DIRS = ['img/bg/', 'img/avatars/'];
 
-    /** Шаблоны косметики: code => [type, name, rarity, image_path, value]. */
+    /** Шаблоны косметики: code => [type, name, rarity, image_path, value, is_default?]. */
     public const CATALOG = [
         // Фоны
         'bg_default' => [
@@ -40,6 +40,45 @@ class Cosmetics
             'exotic',
             'img/bg/exotic_dragon.png',
             25,
+        ],
+        'exotic_astral_rift' => [
+            self::TYPE_BACKGROUND,
+            'Астральный разлом',
+            'exotic',
+            'img/bg/exotic_astral_rift.png',
+            1000,
+        ],
+        'forest_whisper' => [
+            self::TYPE_BACKGROUND,
+            'Шепчущая чаща',
+            'common',
+            'img/bg/forest_whisper.png',
+            100,
+            true,
+        ],
+        'dunes_ash' => [
+            self::TYPE_BACKGROUND,
+            'Пепельные дюны',
+            'common',
+            'img/bg/dunes_ash.png',
+            100,
+            true,
+        ],
+        'frost_gorge' => [
+            self::TYPE_BACKGROUND,
+            'Ледяной разлом',
+            'common',
+            'img/bg/frost_gorge.png',
+            100,
+            true,
+        ],
+        'basalt_gates' => [
+            self::TYPE_BACKGROUND,
+            'Базальтовые врата',
+            'common',
+            'img/bg/basalt_gates.png',
+            100,
+            true,
         ],
         // Аватары
         'avatar_default' => [
@@ -57,6 +96,42 @@ class Cosmetics
             12,
         ],
     ];
+
+    /**
+     * Метаданные записи каталога: [type, name, rarity, image_path, value, is_default].
+     * `is_default = 1` — фон стартового набора (открыт новому персонажу автоматически).
+     *
+     * @return array{0:string,1:string,2:string,3:string,4:int,5:int}
+     */
+    public static function meta(string $code): ?array
+    {
+        if (! isset(self::CATALOG[$code])) {
+            return null;
+        }
+        $row = self::CATALOG[$code];
+
+        return [
+            (string) $row[0],
+            (string) $row[1],
+            (string) $row[2],
+            (string) $row[3],
+            (int) $row[4],
+            isset($row[5]) ? (int) (bool) $row[5] : 0,
+        ];
+    }
+
+    /** Фоны стартового набора (is_default = 1) — открываются новому персонажу. */
+    public static function defaultCodes(string $type = self::TYPE_BACKGROUND): array
+    {
+        $codes = [];
+        foreach (self::CATALOG as $code => $row) {
+            if ($row[0] === $type && ($row[5] ?? false)) {
+                $codes[] = $code;
+            }
+        }
+
+        return $codes;
+    }
 
     /**
      * Сериализуемый для JSON список косметики одного типа (для Alpine):

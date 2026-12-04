@@ -11,6 +11,6 @@ class CharacterCosmeticModel extends Model
     protected $returnType    = 'object';
     protected $useTimestamps = false;
     protected $allowedFields = [
-        'character_id', 'type', 'code', 'name', 'rarity', 'image_path', 'value', 'unlocked_at', 'created_at',
+        'character_id', 'type', 'code', 'name', 'rarity', 'image_path', 'value', 'is_default', 'unlocked_at', 'created_at',
     ];
 }

@@ -20,7 +20,9 @@ class CharacterCosmeticSeeder extends Seeder
     {
         $model = new \App\Models\CharacterCosmeticModel();
 
-        foreach (Cosmetics::CATALOG as $code => [$type, $name, $rarity, $path, $value]) {
+        foreach (Cosmetics::CATALOG as $code => $row) {
+            [$type, $name, $rarity, $path, $value, $isDefault] = Cosmetics::meta($code);
+
             $existing = $model
                 ->where('character_id', null)
                 ->where('type', $type)
@@ -32,6 +34,7 @@ class CharacterCosmeticSeeder extends Seeder
                 'rarity'     => $rarity,
                 'image_path' => $path,
                 'value'      => (int) $value,
+                'is_default' => (int) $isDefault,
             ];
 
             if ($existing) {
