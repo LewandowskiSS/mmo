@@ -20,7 +20,7 @@ $sections = [
     ],
     'Центр города' => [
         ['icon' => '⛪', 'title' => 'Храм', 'desc' => 'Молись богам', 'wip' => true],
-        ['icon' => '🏘️', 'title' => 'Приют', 'desc' => 'Помогай тем, кому повезло меньше', 'wip' => true],
+        ['icon' => '<img src="/img/misc/orphanage.png" class="w-6 h-6 object-contain" style="image-rendering: pixelated;" alt="приют">', 'title' => 'Приют', 'desc' => 'Помогай тем, кому повезло меньше', 'href' => '/orphanage'],
         ['icon' => '📜', 'title' => 'Ратуша', 'desc' => 'Для всех твоих деловых нужд', 'wip' => true],
         ['icon' => '📚', 'title' => 'Библиотека', 'desc' => 'Для всех твоих литературных нужд', 'wip' => true],
     ],

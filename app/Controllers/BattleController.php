@@ -112,8 +112,13 @@ class BattleController extends Game
 
         if ($monsterHp <= 0) {
             $monsterHp = 0;
-            $xp        = $this->monsterXp((int) $battle->monster_level);
-            $gold      = $this->monsterGold((int) $battle->monster_level);
+            // Справочные награды и итоговые баффы Путешествия (снаряжение + Приют):
+            // опыт/золото боя и шанс редкого дропа учитывают бонусы /walk.
+            $travel      = $this->travelBonuses($character);
+            $baseXp      = $this->monsterXp((int) $battle->monster_level);
+            $baseGold    = $this->monsterGold((int) $battle->monster_level);
+            $xp          = max(1, (int) round($baseXp * (100 + (int) $travel['xp']) / 100));
+            $gold        = max(1, (int) round($baseGold * (100 + (int) $travel['gold']) / 100));
             // Авто-инвест: часть золота с боя сразу уходит на инвестиционный вклад,
             // остаток награды зачисляет grantRewards() в кошелёк.
             $autoInvest = $this->autoInvestGold($character, (int) $gold);
@@ -126,7 +131,8 @@ class BattleController extends Game
             $this->progressTask($character->id, 'kill_monster', 1, (int) $battle->monster_id);
             $this->incrementCounter($character->id, 'npc_kills');
 
-            $drop = $this->battleDrop($character);
+            $drop = $this->battleDrop($character, (int) ($travel['rarity'] ?? 0));
+
 
             $sessionModel->update($battle->id, [
                 'monster_hp'     => 0,
@@ -405,7 +411,7 @@ class BattleController extends Game
      * Шанс дропа предмета текущей локации после победы.
      * Исключены питомцы, кирки и материалы; редчайшие предметы имеют отдельный шанс.
      */
-    private function battleDrop($character): ?array
+    private function battleDrop($character, int $rarityBonus = 0): ?array
     {
         $location = $this->currentLocation($character);
         $chance   = (int) ($location->chance_item ?? 10);
@@ -419,9 +425,15 @@ class BattleController extends Game
             return null;
         }
 
-        $rareRoll   = random_int(1, 10000);
-        $rareRarity = $rareRoll === 1 ? 'ancient' : ($rareRoll <= 4 ? 'mythic' : null);
-        $rareItems  = [];
+        // Шанс редкости баффов Путешествия (Приют/снаряжение) расширяет порог:
+        // при +15% мифик до 8/10000, древний до 2/10000.
+        $rarityBonus = max(0, $rarityBonus);
+        $mythicEdge  = 4 + (int) round(4 * $rarityBonus / 15);
+        $ancientEdge = 1 + (int) round(1 * $rarityBonus / 15);
+        $rareRoll    = random_int(1, 10000);
+        $rareRarity  = $rareRoll <= $ancientEdge ? 'ancient' : ($rareRoll <= $mythicEdge ? 'mythic' : null);
+        $rareItems   = [];
+
         if ($rareRarity !== null) {
             $rareItems = array_values(array_filter($items, static fn ($candidate) => $candidate->rarity === $rareRarity));
         }

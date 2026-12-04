@@ -12,6 +12,12 @@ $routes->get('town/bank', 'Town::bank');
 $routes->get('hut', 'Town::hut');
 $routes->get('walk', 'Game::walkPage');
 
+// Приют: суточный фонд пожертвований и баффы Путешествия
+$routes->get('orphanage', 'OrphanageController::index');
+$routes->get('orphanage/status', 'OrphanageController::status');
+$routes->post('orphanage/donate', 'OrphanageController::donate');
+$routes->get('town/orphanage', 'OrphanageController::index');
+
 $routes->get('view/(:num)', 'Profile::view/$1');
 $routes->post('view/(:num)/comment', 'Profile::addComment/$1');
 $routes->post('view/(:num)/comment/(:num)/like', 'Profile::toggleLike/$1/$2');

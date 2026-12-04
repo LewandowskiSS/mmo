@@ -92,11 +92,15 @@ class Game extends BaseController
         }
         $keysTotal = (int) ($character->bronze_keys ?? 0) + (int) ($character->silver_keys ?? 0) + (int) ($character->gold_keys ?? 0);
 
+        // Карточка «Цель Приюта» на главной: прогресс суточного фонда и личный бафф.
+        $orphanage = \App\Libraries\OrphanageService::getStatus((int) $character->id);
+
         return view('game/dashboard', [
             'character'       => $character,
             'tasks_completed' => $tasksCompleted,
             'tasks_total'     => self::TASK_LIMITS['daily'] ?? 5,
             'keys_total'      => $keysTotal,
+            'orphanage'       => $orphanage,
         ]);
     }
 
@@ -206,16 +210,21 @@ class Game extends BaseController
      * Бонусы сцены путешествия в процентах: опыт, золото, шанс редкости.
      * Считаются от надетого снаряжения по формуле SimpleMMO: опыт — 3% за
      * уровень экипировки (максимум 30%), золото — 2% (максимум 30%),
-     * шанс редкости — 1.5% + бонус удачи амулета (максимум 15%).
+     * шанс редкости — 1.5% + бонус удачи амулета (максимум 15%), плюс
+     * активные баффы Приюта (/orphanage, OrphanageService::getActiveBuffs()).
      *
-     * @return array<string,int>
+     * Ключи `gear`/`orphanage` — разбивка для подсказки на капсулах /walk.
+     *
+     * @return array{xp:int, gold:int, rarity:int, tier:int, gear:array, orphanage:array}
      */
     protected function travelBonuses($character): array
     {
+        $characterId = (int) ($character->id ?? 0);
+
         $rows = db_connect()->table('inventory')
             ->select('inventory.item_level, items.required_level, items.type')
             ->join('items', 'items.id = inventory.item_id')
-            ->where('inventory.character_id', (int) $character->id)
+            ->where('inventory.character_id', $characterId)
             ->where('inventory.equipped', 1)
             ->get()->getResult();
 
@@ -229,12 +238,28 @@ class Game extends BaseController
             }
         }
 
-        return [
+        $gear = [
             'xp'     => min(30, (int) floor($gearLevelSum * 0.03)),
             'gold'   => min(30, (int) floor($gearLevelSum * 0.02)),
             'rarity' => min(15, (int) floor($gearLevelSum * 0.015) + (int) floor($amuletLevel * 0.02)),
         ];
+
+        $orphanage = \App\Libraries\OrphanageService::getActiveBuffs($characterId);
+
+        return [
+            'xp'        => $gear['xp'] + (int) $orphanage['exp'],
+            'gold'      => $gear['gold'] + (int) $orphanage['gold'],
+            'rarity'    => $gear['rarity'] + (int) $orphanage['rarity'],
+            'tier'      => (int) $orphanage['tier'],
+            'gear'      => $gear,
+            'orphanage' => [
+                'xp'     => (int) $orphanage['exp'],
+                'gold'   => (int) $orphanage['gold'],
+                'rarity' => (int) $orphanage['rarity'],
+            ],
+        ];
     }
+
 
     /**
      * Доступные персонажу локации для кнопки «Сменить локацию» на сцене путешествия.
@@ -3580,6 +3605,10 @@ class Game extends BaseController
         $chanceMonster  = (int) ($location->chance_monster ?? 10);
         $chanceMaterial = (int) ($location->chance_material ?? 0);
 
+        // Итоговые баффы Путешествия (снаряжение + Приют): применяются реально
+        // при ролле редкости находки и внутри событий (золото/опыт боя).
+        $bonuses = $this->travelBonuses($character);
+
         // Нормализуем веса на случай расхождения в сумме
         $totalWeight = max(1, $chanceText + $chanceItem + $chanceMonster + $chanceMaterial);
         $roll        = random_int(1, $totalWeight);
@@ -3590,11 +3619,15 @@ class Game extends BaseController
             return ['success' => true, 'type' => 'text', 'message' => $text, 'state' => $this->characterState($character)];
         }
 
-        // Предмет. Редчайшие предметы имеют отдельный шанс внутри дропа.
+        // Предмет. Редчайшие предметы имеют отдельный шанс внутри дропа,
+        // шанс редкости из баффов расширяет порог мифического/древнего дропа.
         if ($roll <= $chanceText + $chanceItem) {
             $items = (new ItemModel())->whereNotIn('type', ['pet', 'pickaxe', 'material', 'ore'])->findAll();
+            $rarityBonus = max(0, (int) ($bonuses['rarity'] ?? 0));
+            $mythicEdge  = 4 + (int) round(4 * $rarityBonus / 15);
+            $ancientEdge = 1 + (int) round(1 * $rarityBonus / 15);
             $rareRoll = random_int(1, 10000);
-            $rareRarity = $rareRoll === 1 ? 'ancient' : ($rareRoll <= 4 ? 'mythic' : null);
+            $rareRarity = $rareRoll <= $ancientEdge ? 'ancient' : ($rareRoll <= $mythicEdge ? 'mythic' : null);
             if ($rareRarity !== null) {
                 $rareItems = array_values(array_filter($items, static fn ($candidate) => $candidate->rarity === $rareRarity));
             }

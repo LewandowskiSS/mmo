@@ -58,7 +58,35 @@ $formatGold = static function (int $n): string {
             <p class="text-xs text-slate-400 mb-1">Твой прогресс</p>
             <a href="/game/leaderboard" class="text-xs text-sky-400 hover:text-sky-300 flex items-center justify-center gap-1">Топ игроков <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></a>
         </div>
-    </div>
+    <!-- Цель Приюта: прогресс суточного фонда -->
+    <?php
+    $orph      = $orphanage ?? [];
+    $orphTop   = (int) ($orph['top_percent'] ?? 0);
+    $orphTier  = (int) ($orph['reached_tier'] ?? 0);
+    $orphMine  = (int) ($orph['personal_today'] ?? 0);
+    $orphMin   = (int) ($orph['daily_min'] ?? 25000);
+    ?>
+    <a href="/orphanage" class="block rounded-xl border border-neutral-800 bg-neutral-900/80 hover:border-amber-600/50 transition-colors p-4">
+        <div class="flex items-center gap-3">
+            <img src="/img/misc/orphanage.png" class="w-9 h-9 object-contain shrink-0" style="image-rendering: pixelated;" alt="приют">
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <p class="text-sm font-semibold text-neutral-100">Цель Приюта: <?= (int) $orphTop ?>%</p>
+                    <span class="text-xs text-amber-300 hover:text-amber-200">Перейти в приют →</span>
+                </div>
+                <div class="mt-2 h-2 rounded-full bg-neutral-800 overflow-hidden">
+                    <div class="h-full bg-amber-400" style="width: <?= (int) $orphTop ?>%"></div>
+                </div>
+                <p class="mt-1.5 text-[11px] text-neutral-500">
+                    <?php if ($orphTier > 0 && ($orph['is_active'] ?? false)): ?>
+                        Бафф активен: +<?= (int) $orph['buffs']['exp'] ?>% опыта, +<?= (int) $orph['buffs']['gold'] ?>% золота, +<?= (int) $orph['buffs']['rarity'] ?>% шанса редкости.
+                    <?php else: ?>
+                        Личный вклад сегодня: <?= (int) $orphMine ?> / <?= (int) $orphMin ?> золота. Закройте Уровень 1 и внесите минимум, чтобы получить баффы.
+                    <?php endif; ?>
+                </p>
+            </div>
+        </div>
+    </a>
 </div>
 
 <?= $this->endSection() ?>

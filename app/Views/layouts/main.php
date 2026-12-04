@@ -484,6 +484,10 @@
                         <a href="/town" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white">
                             <?= game_icon('/img/misc/town.png', 'h-5 w-5') ?> Город
                         </a>
+                        <?php $orphanageActive = str_starts_with(trim(uri_string(), '/'), 'orphanage') || trim(uri_string(), '/') === 'town/orphanage'; ?>
+                        <a href="/orphanage" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 hover:text-white <?= $orphanageActive ? 'bg-slate-700 text-white' : 'text-slate-300' ?>">
+                            <img src="/img/misc/orphanage.png" class="w-5 h-5 object-contain shrink-0" style="image-rendering: pixelated;" alt=""> Приют
+                        </a>
                     </div>
                 </div>
             </div>

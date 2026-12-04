@@ -86,17 +86,30 @@ $scene_seed = [
             <p class="text-[11px] text-slate-400 leading-tight mt-0.5">Уровень <span id="st-level"><?= esc($character->level) ?></span></p>
         </div>
 
-        <!-- Баффы от снаряжения -->
-        <div class="mt-3 flex flex-wrap items-center justify-center gap-1.5" x-show="hasBonuses">
-            <template x-if="scene.bonuses.xp > 0">
-                <span class="px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-300 text-[11px] font-semibold" x-text="'+' + scene.bonuses.xp + '% Опыт'"></span>
-            </template>
-            <template x-if="scene.bonuses.gold > 0">
-                <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold" x-text="'+' + scene.bonuses.gold + '% Золото'"></span>
-            </template>
-            <template x-if="scene.bonuses.rarity > 0">
-                <span class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[11px] font-semibold" x-text="'+' + scene.bonuses.rarity + '% Шанс редкости'"></span>
-            </template>
+        <!-- Баффы от снаряжения и Приюта (итоговая сумма + разбивка по клику) -->
+        <div class="mt-3 flex flex-col items-center gap-1.5" x-show="hasBonuses">
+            <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <template x-if="scene.bonuses.xp > 0">
+                    <button type="button" @click="bonusOpen = !bonusOpen"
+                        class="px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-300 text-[11px] font-semibold"
+                        x-text="'+' + scene.bonuses.xp + '% Опыт'"></button>
+                </template>
+                <template x-if="scene.bonuses.gold > 0">
+                    <button type="button" @click="bonusOpen = !bonusOpen"
+                        class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold"
+                        x-text="'+' + scene.bonuses.gold + '% Золото'"></button>
+                </template>
+                <template x-if="scene.bonuses.rarity > 0">
+                    <button type="button" @click="bonusOpen = !bonusOpen"
+                        class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[11px] font-semibold"
+                        x-text="'+' + scene.bonuses.rarity + '% Шанс редкости'"></button>
+                </template>
+            </div>
+            <div x-show="bonusOpen" x-cloak @click.outside="bonusOpen = false"
+                 class="rounded-xl bg-neutral-950/90 border border-neutral-800 px-3 py-2 text-[11px] text-neutral-300 space-y-1">
+                <p><span class="text-neutral-500">Снаряжение:</span> +<span x-text="bonusPart('gear', 'xp')"></span>% опыт · +<span x-text="bonusPart('gear', 'gold')"></span>% золото · +<span x-text="bonusPart('gear', 'rarity')"></span>% редкость</p>
+                <p><span class="text-amber-400">Приют:</span> +<span x-text="bonusPart('orphanage', 'xp')"></span>% опыт · +<span x-text="bonusPart('orphanage', 'gold')"></span>% золото · +<span x-text="bonusPart('orphanage', 'rarity')"></span>% редкость</p>
+            </div>
         </div>
 
         <!-- Быстрые действия -->
@@ -341,7 +354,7 @@ function gameDashboard(initialEnergy, initialGold, initialMiningLevel, initialMi
             biome: seed.biome || 'forest_whisper',
             style: seed.style || '',
             class: seed.class || '',
-            bonuses: seed.bonuses || { xp: 0, gold: 0, rarity: 0 },
+            bonuses: seed.bonuses || { xp: 0, gold: 0, rarity: 0, gear: {}, orphanage: {} },
             locations: Array.isArray(seed.locations) ? seed.locations : [],
             potions: Array.isArray(seed.potions) ? seed.potions : [],
             maxBatch: Number(seed.maxBatch) || 10,
@@ -354,6 +367,7 @@ function gameDashboard(initialEnergy, initialGold, initialMiningLevel, initialMi
         },
         // Меню быстрых действий
         potionsOpen: false,
+        bonusOpen: false,
         potionBusy: false,
         locationsOpen: false,
         travelBusy: false,
@@ -581,6 +595,11 @@ function gameDashboard(initialEnergy, initialGold, initialMiningLevel, initialMi
         get hasBonuses() {
             const b = this.scene.bonuses || {};
             return (Number(b.xp) || 0) > 0 || (Number(b.gold) || 0) > 0 || (Number(b.rarity) || 0) > 0;
+        },
+        /** Разбивка баффа: часть от снаряжения или от Приюта. */
+        bonusPart(source, key) {
+            const b = (this.scene.bonuses && this.scene.bonuses[source]) || {};
+            return Number(b[key]) || 0;
         },
         /** Жирный заголовок окна события. */
         eventTitle() {
