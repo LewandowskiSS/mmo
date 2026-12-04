@@ -38,13 +38,14 @@ class UsernameColour
 
     /**
      * Пресеты редкостей: code => [label, cssClass].
-     * CSS-классы `.rarity-*` уже объявлены в layouts/main.php (с анимациями).
+     * CSS-классы `.username-preset-*` объявлены в layouts/main.php и рисуют
+     * анимацию редкости строго внутри букв (background-clip: text) — без фоновой плашки.
      */
     public const PRESETS = [
-        'exotic'    => ['Экзотический', 'rarity-exotic'],
-        'ancient'   => ['Древний', 'rarity-ancient-textured'],
-        'mythic'    => ['Мифический', 'rarity-mythic'],
-        'celestial' => ['Небесный', 'rarity-celestial'],
+        'exotic'    => ['Экзотический', 'username-preset-exotic'],
+        'ancient'   => ['Древний', 'username-preset-ancient'],
+        'mythic'    => ['Мифический', 'username-preset-mythic'],
+        'celestial' => ['Небесный', 'username-preset-celestial'],
     ];
 
     /** Список пресетов для Alpine: [{code,label}]. */

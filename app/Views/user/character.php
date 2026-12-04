@@ -32,8 +32,8 @@ window.__CHAR_SEED__ = <?= json_encode($seed, JSON_UNESCAPED_UNICODE | JSON_HEX_
             <div class="mx-auto w-20 h-20 rounded-full bg-neutral-950/70 border-2 border-neutral-800/80 flex items-center justify-center overflow-hidden">
                 <img :src="avatarUrl()" class="w-full h-full object-contain p-1" style="image-rendering: pixelated;" alt="Аватар">
             </div>
-            <div class="mt-3 text-lg font-bold drop-shadow" :class="nameClass || 'text-neutral-100'" :style="nameStyle || ''">
-                <span x-text="name"></span><span class="text-neutral-400 font-mono">#<span x-text="tag"></span></span>
+            <div class="mt-3 text-lg font-bold">
+                <span :class="nameClass || 'text-neutral-100 drop-shadow'" :style="nameStyle || ''" x-text="name"></span><span class="text-neutral-400 font-mono">#<span x-text="tag"></span></span>
             </div>
             <div class="text-sm text-neutral-300">Уровень <span x-text="level"></span></div>
 

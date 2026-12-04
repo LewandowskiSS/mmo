@@ -236,6 +236,63 @@
         from { background-position: 0% 50%; }
         to   { background-position: 100% 50%; }
     }
+
+    /* Пресеты редкостей для цвета НИКНЕЙМА — строго текстовый режим.
+       Перелив/текстура рисуется только внутри букв (background-clip: text),
+       без фоновой плашки, box-shadow и text-shadow (в Chrome text-shadow поверх
+       прозрачных букв ломает градиент). Лёгкое свечение — только filter: drop-shadow. */
+    .username-preset-exotic {
+        font-weight: 700;
+        background-image: radial-gradient(circle, #ffe5b8 10%, #ffffff 25%, #fe8b8b 35%, #fe9fc8 50%, #ff388e 75%, #ff006f 100%);
+        background-size: 300% 300%;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+        color: transparent !important;
+        text-shadow: none !important;
+        filter: drop-shadow(0 0 4px rgba(255, 0, 123, 0.65));
+        animation: exotic-shift 3s ease-in-out infinite;
+    }
+    .username-preset-ancient {
+        font-weight: 800;
+        background-image: linear-gradient(120deg, #ff0080 0%, #ffb06b 20%, #7b3fe4 45%, #ff2fa0 65%, #ffcf6b 85%, #ff0080 100%);
+        background-size: 300% 300%;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+        color: transparent !important;
+        text-shadow: none !important;
+        filter: drop-shadow(0 0 4px rgba(255, 0, 110, 0.7));
+        animation: ancient-texture-shift 6s linear infinite;
+    }
+    .username-preset-mythic {
+        font-weight: 700;
+        background-image: linear-gradient(115deg, #ff9e00 0%, #fff0a6 24%, #ff9e00 45%, #ff3d00 70%, #ffb300 100%);
+        background-size: 300% auto;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+        color: transparent !important;
+        text-shadow: none !important;
+        filter: drop-shadow(0 0 4px rgba(255, 109, 0, 0.65));
+        animation: mythic-shift 2.6s linear infinite;
+    }
+    .username-preset-celestial {
+        font-weight: 700;
+        background-image: linear-gradient(90deg, #67e8f9, #b1eb34, #22d3ee, #67e8f9);
+        background-size: 300% auto;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+        color: transparent !important;
+        text-shadow: none !important;
+        filter: drop-shadow(0 0 4px rgba(0, 201, 219, 0.65));
+        animation: celestial-shift 4s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .username-preset-exotic, .username-preset-ancient, .username-preset-mythic, .username-preset-celestial { animation: none; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .username-gradient-anim { animation: none !important; }
     }
@@ -338,8 +395,8 @@
                             style="image-rendering: pixelated;" alt="" data-sidebar-profile-avatar-img>
                     </span>
                     <span class="flex flex-col min-w-0 leading-tight">
-                        <span class="text-[13px] font-bold truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"
-                            :class="[st.nameClass || '', st.nameClass ? '' : 'text-white']"
+                        <span class="text-[13px] font-bold truncate"
+                            :class="[st.nameClass || '', st.nameClass ? '' : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]']"
                             :style="st.nameStyle || ''"
                             x-text="st.name + '#' + st.tag"></span>
                         <span class="text-[11px] text-slate-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">Lv. <span class="font-semibold text-white" x-text="st.level"></span></span>
