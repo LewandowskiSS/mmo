@@ -86,29 +86,42 @@ $scene_seed = [
             <p class="text-[11px] text-slate-400 leading-tight mt-0.5">Уровень <span id="st-level"><?= esc($character->level) ?></span></p>
         </div>
 
-        <!-- Баффы от снаряжения и Приюта (итоговая сумма + разбивка по клику) -->
-        <div class="mt-3 flex flex-col items-center gap-1.5" x-show="hasBonuses">
-            <div class="flex flex-wrap items-center justify-center gap-1.5">
-                <template x-if="scene.bonuses.xp > 0">
-                    <button type="button" @click="bonusOpen = !bonusOpen"
-                        class="px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-300 text-[11px] font-semibold"
-                        x-text="'+' + scene.bonuses.xp + '% Опыт'"></button>
-                </template>
-                <template x-if="scene.bonuses.gold > 0">
-                    <button type="button" @click="bonusOpen = !bonusOpen"
-                        class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold"
-                        x-text="'+' + scene.bonuses.gold + '% Золото'"></button>
-                </template>
-                <template x-if="scene.bonuses.rarity > 0">
-                    <button type="button" @click="bonusOpen = !bonusOpen"
-                        class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[11px] font-semibold"
-                        x-text="'+' + scene.bonuses.rarity + '% Шанс редкости'"></button>
-                </template>
-            </div>
-            <div x-show="bonusOpen" x-cloak @click.outside="bonusOpen = false"
-                 class="rounded-xl bg-neutral-950/90 border border-neutral-800 px-3 py-2 text-[11px] text-neutral-300 space-y-1">
-                <p><span class="text-neutral-500">Снаряжение:</span> +<span x-text="bonusPart('gear', 'xp')"></span>% опыт · +<span x-text="bonusPart('gear', 'gold')"></span>% золото · +<span x-text="bonusPart('gear', 'rarity')"></span>% редкость</p>
-                <p><span class="text-amber-400">Приют:</span> +<span x-text="bonusPart('orphanage', 'xp')"></span>% опыт · +<span x-text="bonusPart('orphanage', 'gold')"></span>% золото · +<span x-text="bonusPart('orphanage', 'rarity')"></span>% редкость</p>
+        <!-- Баффы от снаряжения и Приюта: капсулы + всплывающий поповер разбивки -->
+        <div class="mt-3 relative inline-flex items-center justify-center gap-1.5" x-show="hasBonuses"
+             @keydown.escape.window="bonusOpen = false"
+             @mouseenter="bonusHover(true)" @mouseleave="bonusHover(false)">
+            <template x-if="scene.bonuses.xp > 0">
+                <button type="button" @click="toggleBonus()" :aria-expanded="bonusOpen"
+                    class="px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-300 text-[11px] font-semibold"
+                    x-text="'+' + scene.bonuses.xp + '% Опыт'"></button>
+            </template>
+            <template x-if="scene.bonuses.gold > 0">
+                <button type="button" @click="toggleBonus()" :aria-expanded="bonusOpen"
+                    class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold"
+                    x-text="'+' + scene.bonuses.gold + '% Золото'"></button>
+            </template>
+            <template x-if="scene.bonuses.rarity > 0">
+                <button type="button" @click="toggleBonus()" :aria-expanded="bonusOpen"
+                    class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[11px] font-semibold"
+                    x-text="'+' + scene.bonuses.rarity + '% Шанс редкости'"></button>
+            </template>
+
+            <!-- Поповер разбивки: абсолютный слой поверх сцены, не влияет на поток документа -->
+            <div x-show="bonusOpen" x-cloak x-transition.opacity.duration.150ms
+                 @click.outside="bonusOpen = false"
+                 class="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-30 w-[min(20rem,calc(100vw-3rem))] max-w-xs rounded-xl border border-neutral-700/90 bg-neutral-950/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-sm">
+                <span class="absolute left-1/2 -translate-x-1/2 -top-1.5 w-3 h-3 rotate-45 bg-neutral-950 border-l border-t border-neutral-700/90"></span>
+                <p class="text-[10px] uppercase tracking-wider text-neutral-500 mb-1.5">Бонусы Путешествия</p>
+                <div class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 items-center">
+                    <span class="text-neutral-400">Снаряжение</span>
+                    <span class="text-neutral-200 tabular-nums">+<span x-text="bonusPart('gear', 'xp')"></span>% опыт · +<span x-text="bonusPart('gear', 'gold')"></span>% золото · +<span x-text="bonusPart('gear', 'rarity')"></span>% редкость</span>
+                    <span class="text-amber-400">Приют</span>
+                    <span class="text-amber-200 tabular-nums">+<span x-text="bonusPart('orphanage', 'xp')"></span>% опыт · +<span x-text="bonusPart('orphanage', 'gold')"></span>% золото · +<span x-text="bonusPart('orphanage', 'rarity')"></span>% редкость</span>
+                </div>
+                <div class="mt-1.5 pt-1.5 border-t border-neutral-800 flex items-center justify-between gap-3">
+                    <span class="text-neutral-400">Итого</span>
+                    <span class="font-semibold text-neutral-100 tabular-nums">+<span x-text="scene.bonuses.xp || 0"></span>% · +<span x-text="scene.bonuses.gold || 0"></span>% · +<span x-text="scene.bonuses.rarity || 0"></span>%</span>
+                </div>
             </div>
         </div>
 
@@ -600,6 +613,16 @@ function gameDashboard(initialEnergy, initialGold, initialMiningLevel, initialMi
         bonusPart(source, key) {
             const b = (this.scene.bonuses && this.scene.bonuses[source]) || {};
             return Number(b[key]) || 0;
+        },
+        /** Клик по капсуле: поповер разбивки открывается/закрывается, состав не прыгает. */
+        toggleBonus() {
+            this.bonusOpen = !this.bonusOpen;
+        },
+        /** Наведение на десктопе: показываем поповер, клик продолжает работать как переключатель. */
+        bonusHover(inside) {
+            if (window.matchMedia && window.matchMedia('(hover: hover)').matches) {
+                this.bonusOpen = !!inside;
+            }
         },
         /** Жирный заголовок окна события. */
         eventTitle() {
