@@ -2,8 +2,12 @@
 <?= $this->section('content') ?>
 
 <?php
-$locationImage = $location->image ?? '/img/locations/quiet_valley.png';
 $petIcon       = $pet ? game_icon($pet->emoji, 'w-6 h-6') : '';
+// Оригинальный фон биома текущей локации из public/img/bg/ (тот же набор, что на /walk).
+$sceneBgUrl    = (string) ($scene_bg ?? '/img/bg/forest_whisper.png');
+$sceneAvatar   = (string) ($scene_avatar ?? '/img/avatars/default.png');
+$nameStyle     = (string) ($name_style ?? '');
+$nameClass     = (string) ($name_class ?? '');
 $cfg           = [
     'id'       => (int) $battle->id,
     'battle_hash' => $battle->battle_hash,
@@ -17,6 +21,9 @@ $cfg           = [
     ],
     'player'   => [
         'name'   => $character->name,
+        'style'  => $nameStyle,
+        'class'  => $nameClass,
+        'avatar' => $sceneAvatar,
         'hp'     => (int) $character->hp,
         'max_hp' => (int) $character->max_hp,
         'pet'    => $pet ? $pet->emoji : null,
@@ -68,8 +75,14 @@ $cfgJson = json_encode($cfg, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNIC
         </a>
     </div>
 
-    <div class="relative rounded-2xl overflow-hidden border border-neutral-800 min-h-[28rem] flex flex-col justify-between p-6"
-         style="background: linear-gradient(to bottom, rgba(15,23,42,0.72), rgba(15,23,42,0.55), rgba(10,10,12,0.88)), url('<?= esc($locationImage) ?>'); background-size: cover; background-position: bottom center;">
+    <div class="relative rounded-2xl overflow-hidden border border-neutral-800 min-h-[28rem] flex flex-col justify-between p-6">
+
+        <!-- Неподвижный слой фона: оригинальный биом локации из public/img/bg/.
+             Отдельный absolute-слой, поэтому высота лога/карточек его не зумит и не сдвигает. -->
+        <div class="pointer-events-none absolute inset-0 bg-cover bg-center"
+             style="background-image: url('<?= esc($sceneBgUrl, 'attr') ?>'), linear-gradient(to bottom, #0f172a, #0a0a0c);"></div>
+        <div class="pointer-events-none absolute inset-0"
+             style="background: linear-gradient(to bottom, rgba(10,10,12,0.55), rgba(10,10,12,0.35) 45%, rgba(10,10,12,0.85));"></div>
 
         <div class="pointer-events-none absolute inset-x-0 top-32 sm:top-36 flex justify-center px-4 z-20">
             <template x-if="battleToast">
@@ -87,7 +100,7 @@ $cfgJson = json_encode($cfg, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNIC
             </template>
         </div>
 
-        <div class="grid grid-cols-2 gap-6 items-end">
+        <div class="relative z-10 grid grid-cols-2 gap-6 items-end">
             <!-- Игрок -->
             <div>
                 <div class="mb-1 flex items-center justify-end">
@@ -98,12 +111,16 @@ $cfgJson = json_encode($cfg, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNIC
                          :style="'width:' + hpBar(player.hp, player.max_hp) + '%'"></div>
                 </div>
                 <div class="mt-1 flex items-center justify-between text-xs">
-                    <span class="text-slate-100 font-semibold" x-text="player.name"></span>
+                    <span class="font-semibold leading-tight"
+                          :class="[player.class || '', player.class ? '' : 'text-slate-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]']"
+                          :style="player.style || ''"><span x-text="player.name"></span></span>
                     <span class="text-slate-300" x-text="pct(player.hp, player.max_hp)"></span>
                 </div>
                 <div class="mt-3 flex items-end gap-2">
                     <div class="relative" :class="playerShake ? 'animate-battle-shake' : ''">
-                        <img src="/img/misc/character.png" class="w-16 h-16 object-contain" alt="">
+                        <div class="w-16 h-16 rounded-full border-2 border-indigo-400/60 shadow-lg overflow-hidden bg-neutral-950/80">
+                            <img :src="player.avatar || '/img/avatars/default.png'" class="w-full h-full object-contain p-0.5" style="image-rendering: pixelated;" alt="">
+                        </div>
                         <template x-for="f in floaters.filter(x => x.side === 'player')" :key="f.id">
                             <span class="float-dmg absolute -top-1 left-1/2 text-red-400 font-bold text-lg pointer-events-none" x-text="f.text"></span>
                         </template>
@@ -113,7 +130,7 @@ $cfgJson = json_encode($cfg, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNIC
             </div>
 
             <!-- Монстр -->
-            <div>
+            <div class="relative z-10">
                 <div class="mb-1 flex items-center justify-end">
                     <span class="text-sm font-bold text-white" x-text="monster.hp"></span>
                 </div>
@@ -142,7 +159,7 @@ $cfgJson = json_encode($cfg, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNIC
             </div>
         </div>
 
-        <div class="bg-neutral-950/85 backdrop-blur-md border border-neutral-800 rounded-xl p-4 w-full max-w-md mx-auto">
+        <div class="relative z-10 bg-neutral-950/85 backdrop-blur-md border border-neutral-800 rounded-xl p-4 w-full max-w-md mx-auto">
             <div class="mb-3">
                 <div class="flex items-center justify-between text-xs mb-1">
                     <span class="inline-flex items-center gap-1 text-slate-300">

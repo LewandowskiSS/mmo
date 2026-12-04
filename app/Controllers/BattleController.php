@@ -52,6 +52,13 @@ class BattleController extends Game
         $generateCost          = $this->generateCost((int) $character->level);
         $generateCostFormatted = $this->formatCurrency($generateCost);
 
+        // Сцена боя в стиле /walk: оригинальный фон биома локации из public/img/bg/,
+        // пиксельный аватар персонажа и активный цвет ника (UsernameColour).
+        $sceneBg     = base_url($this->travelBackground($location));
+        $sceneBiome  = $this->travelBiome($location);
+        $sceneAvatar = base_url(\App\Libraries\Cosmetics::avatarPath($character->profile_avatar ?? null));
+        $nameStyle   = \App\Libraries\UsernameColour::activeStyle((int) $character->id);
+
         return view('game/battle', [
             'character'               => $character,
             'battle'                  => $battle,
@@ -59,6 +66,11 @@ class BattleController extends Game
             'pet'                     => $pet,
             'generate_cost'           => $generateCost,
             'generate_cost_formatted' => $generateCostFormatted,
+            'scene_bg'                => $sceneBg,
+            'scene_biome'             => $sceneBiome,
+            'scene_avatar'            => $sceneAvatar,
+            'name_style'              => (string) $nameStyle['style'],
+            'name_class'              => (string) $nameStyle['class'],
         ]);
     }
 

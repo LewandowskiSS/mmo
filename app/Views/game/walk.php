@@ -30,9 +30,14 @@ $scene_seed = [
 ];
 ?>
 
-<div class="relative mt-2 rounded-lg overflow-hidden min-h-[38rem] flex flex-col p-4 sm:p-6"
-     style="background: linear-gradient(to bottom, rgba(0,0,0,0.82), rgba(0,0,0,0.6)), url('<?= esc($scene_bg_url) ?>'); background-size: cover; background-position: bottom center;">
-    <div class="flex flex-col flex-1"
+<div class="relative mt-2 rounded-lg overflow-hidden min-h-[38rem] xl:min-h-[42rem] flex flex-col p-4 sm:p-6">
+    <!-- Неподвижный слой фона биома: отдельный absolute-слой с фиксированной геометрией,
+         поэтому шаг прогулки, печать текста и карточка события картинку не зумируют. -->
+    <div class="pointer-events-none absolute inset-0 bg-cover bg-center"
+         style="background-image: url('<?= esc($scene_bg_url, 'attr') ?>'), linear-gradient(to bottom, #0a0a0c, #0f172a);"></div>
+    <div class="pointer-events-none absolute inset-0"
+         style="background: linear-gradient(to bottom, rgba(0,0,0,0.82), rgba(0,0,0,0.6));"></div>
+    <div class="relative z-10 flex flex-col flex-1"
          x-data="gameDashboard(<?= (int) $character->energy ?>, <?= $gold_raw ?>, <?= (int) ($character->mining_level ?? 1) ?>, <?= (int) ($character->mining_xp ?? 0) ?>, <?= esc(json_encode($scene_seed, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), 'attr') ?>)">
 
     <!-- Верхняя полоса прогресса опыта и статы сцены -->
@@ -81,9 +86,11 @@ $scene_seed = [
             <img :src="heroAvatar()" class="relative w-full h-full object-contain p-0.5" style="image-rendering: pixelated;" alt="">
         </div>
         <div class="mt-2 rounded-xl bg-neutral-950/70 backdrop-blur-sm border border-neutral-800/70 px-4 py-1.5 text-center">
-            <p class="text-sm font-bold leading-tight" :class="[scene.class || '', scene.class ? '' : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]']"
-               :style="scene.style || ''"><span x-text="scene.name"></span><span class="text-slate-400 text-xs" x-text="'#' + scene.tag"></span></p>
-            <p class="text-[11px] text-slate-400 leading-tight mt-0.5">Уровень <span id="st-level"><?= esc($character->level) ?></span></p>
+            <p class="text-sm font-bold leading-tight"
+               :class="scene.class || ''"
+               :style="scene.style || ''"><span x-text="scene.name"></span></p>
+            <p class="text-[11px] leading-tight mt-0.5 text-slate-400">Уровень <span id="st-level"><?= esc($character->level) ?></span>
+                <span class="text-neutral-400 font-normal" x-text="' · #' + scene.tag"></span></p>
         </div>
 
         <!-- Баффы от снаряжения и Приюта: капсулы + всплывающий поповер разбивки -->
