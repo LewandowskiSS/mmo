@@ -8,162 +8,160 @@
 <script src="<?= base_url('js/collections.js') ?>"></script>
 <style>[x-cloak]{display:none !important;}</style>
 
-<div x-data="collectionsPage(window.__COLL_SEED__ || {})" class="space-y-5">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <p class="text-sm text-slate-400 mb-1">
-                <a href="/" class="hover:text-white">Главная</a> /
-                <?php if (! $isOwn): ?><a href="/view/<?= (int) $target->id ?>" class="hover:text-white"><?= esc($target->name) ?></a> /<?php endif; ?>
-                Коллекции
-            </p>
-            <h1 class="text-2xl font-bold flex items-center gap-2">
-                <img src="/img/misc/chest.png" class="h-7 w-7 shrink-0 object-contain" alt="">
-                Коллекции<?= $isOwn ? '' : ' · ' . esc($target->name) ?>
-            </h1>
-            <p class="mt-1 text-sm text-slate-400">
-                <?= $isOwn ? 'Собирайте предметы, фоны и аватары — за каждые 30 уникальных открытий вас ждёт сундук.' : 'Публичный прогресс коллекции персонажа.' ?>
-            </p>
-        </div>
-        <div class="flex items-center gap-2">
-            <?php if (! $isOwn): ?>
-                <a href="/collections" class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-sm font-semibold text-neutral-200 transition-colors hover:bg-neutral-700 hover:text-white">Моя коллекция</a>
-            <?php endif; ?>
-            <a href="/user/character" class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-sm font-semibold text-neutral-200 transition-colors hover:bg-neutral-700 hover:text-white">Настроить профиль</a>
-        </div>
-    </div>
+<div x-data="collectionsPage(window.__COLL_SEED__ || {})" class="space-y-4">
 
-    <!-- Вкладки категорий -->
-    <div class="flex flex-wrap gap-2">
-        <template x-for="key in ['items','backgrounds','avatars']" :key="key">
-            <button type="button" @click="switchTab(key)"
-                :class="tab === key ? 'bg-[#f8b896] text-neutral-900 border-[#f8b896]' : 'bg-neutral-900 text-slate-300 border-neutral-800 hover:border-neutral-600 hover:text-white'"
-                class="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors">
-                <span x-text="data.tabs[key] ? data.tabs[key].label : ''"></span>
-                <span class="text-[11px] font-bold px-1.5 py-0.5 rounded-full"
-                    :class="tab === key ? 'bg-neutral-900/15 text-neutral-900' : 'bg-neutral-800 text-slate-400'"
-                    x-text="data.tabs[key] ? data.tabs[key].owned + '/' + data.tabs[key].total : ''"></span>
-            </button>
-        </template>
-    </div>
-
-    <!-- Статистика и прогресс сундука -->
-    <div class="grid gap-4 md:grid-cols-2">
-        <div class="rounded-2xl border border-neutral-700 bg-[#141414] p-5">
-            <p class="text-xs uppercase tracking-wider text-slate-500">Всего</p>
-            <p class="mt-2 text-3xl font-bold text-slate-100" x-text="data.total ? data.total.owned + ' / ' + data.total.total : '0 / 0'"></p>
-            <div class="mt-3 h-2 rounded-full bg-slate-700 overflow-hidden">
-                <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" :style="'width:' + (data.total ? data.total.percent : 0) + '%'"></div>
-            </div>
-            <p class="mt-2 text-xs text-slate-400" x-text="'Заполнено ' + (data.total ? data.total.percent : 0) + '%'"></p>
-        </div>
-
-        <div class="rounded-2xl border border-emerald-800/50 bg-gradient-to-b from-neutral-900 to-[#141414] p-5">
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <p class="text-xs uppercase tracking-wider text-emerald-500">Прогресс сундука</p>
-                    <p class="mt-2 text-3xl font-bold text-emerald-300"
-                        x-text="data.chest ? data.chest.in_step + ' / ' + data.chest.step : '0 / 30'"></p>
-                </div>
-                <img src="/img/misc/chest.png" class="h-12 w-12 object-contain shrink-0" alt="">
-            </div>
-            <div class="mt-3 h-2 rounded-full bg-slate-700 overflow-hidden">
-                <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" :style="'width:' + (data.chest ? data.chest.percent : 0) + '%'"></div>
-            </div>
-            <p class="mt-2 text-xs text-slate-400" x-text="data.chest && data.chest.claimable
-                ? 'Сундук готов к открытию!'
-                : ('До следующего сундука: ' + (data.chest ? data.chest.to_next : 30) + ' новых позиций')"></p>
-
-            <?php if ($isOwn): ?>
-            <div class="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" @click="chestAction()"
-                    :disabled="chestBusy"
-                    :class="data.chest && data.chest.claimable
-                        ? 'bg-[#f8b896] hover:bg-[#f5a67c] text-neutral-900'
-                        : 'bg-neutral-800 text-neutral-200 border border-neutral-700 hover:bg-neutral-700'"
-                    class="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-60">
-                    <span x-show="chestBusy" x-cloak class="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
-                    <span x-text="data.chest && data.chest.claimable ? 'Открыть сундук' : 'Посмотреть сундук'"></span>
+    <!-- Вкладки категорий: Аватары → Предметы → Фоны -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+            <template x-for="key in tabKeys" :key="key">
+                <button type="button" @click="switchTab(key)"
+                    :class="tab === key ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:text-white'"
+                    class="inline-flex items-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors">
+                    <span x-text="tabLabel(key)"></span>
+                    <span class="rounded-full bg-neutral-900/80 px-1.5 py-0.5 text-[11px] font-semibold text-neutral-400"
+                        x-text="tabCounter(key)"></span>
                 </button>
-                <span class="text-xs text-neutral-500" x-show="chestCount > 0" x-text="'Получено сундуков: ' + chestCount"></span>
+            </template>
+        </div>
+        <?php if (! $isOwn): ?>
+        <a href="/collections" class="inline-flex items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-xs font-semibold text-neutral-200 transition-colors hover:bg-neutral-700 hover:text-white">Моя коллекция</a>
+        <?php endif; ?>
+    </div>
+
+    <!-- Плашка 1: Всего -->
+    <div class="bg-neutral-900/90 border border-neutral-800 rounded-lg px-4 py-3 flex items-center justify-between">
+        <div class="flex min-w-0 items-center gap-2.5">
+            <img src="/img/misc/chest.png" class="h-6 w-6 shrink-0 object-contain" alt="">
+            <span class="text-sm font-semibold text-neutral-200">Всего</span>
+        </div>
+        <span class="text-sm font-bold tabular-nums text-neutral-100">
+            <span x-text="totalOwned"></span> / <span class="text-neutral-400" x-text="totalAll"></span>
+        </span>
+    </div>
+
+    <!-- Плашка 2: Прогресс сундука -->
+    <div class="space-y-1.5">
+        <p class="px-1 text-xs font-semibold uppercase tracking-wider text-neutral-400">Прогресс сундука</p>
+        <div class="bg-neutral-900/90 border border-neutral-800 rounded-lg p-4">
+            <div class="flex items-start gap-3">
+                <img src="/img/misc/chest.png" class="h-8 w-8 shrink-0 object-contain" alt="">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between text-sm font-semibold tabular-nums text-neutral-200">
+                        <span x-text="chestInStep + ' / ' + chestStep"></span>
+                        <span class="text-emerald-400" x-text="chestPercent + '%'"></span>
+                    </div>
+                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-neutral-800">
+                        <div class="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                            :style="'width:' + Math.min(100, Math.max(0, chestPercent)) + '%'"></div>
+                    </div>
+                    <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                        <button type="button" @click="openChest()" :disabled="chestBusy"
+                            class="rounded-md border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-neutral-700 disabled:opacity-60">
+                            Посмотреть сундук
+                        </button>
+                        <span x-show="chestClaimable" x-cloak class="text-xs font-semibold text-emerald-400">Сундук готов!</span>
+                        <span x-show="!chestClaimable" x-cloak class="text-xs text-neutral-500" x-text="'До следующего: ' + chestToNext"></span>
+                    </div>
+                </div>
             </div>
-            <?php endif; ?>
         </div>
     </div>
 
-    <!-- Поиск и фильтры -->
+    <!-- Панель фильтров: для предметов — поиск + фильтр, для косметики — быстрый выбор -->
     <div class="flex flex-wrap items-center gap-2">
-        <div class="relative flex-1 min-w-[220px]">
-            <input type="text" x-model="query" @input.debounce.350ms="reload(1)" placeholder="Поиск по названию…"
-                class="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:border-[#f8b896] focus:outline-none">
+        <div class="relative min-w-[200px] flex-1" x-show="isItemsTab" x-cloak>
+            <input type="text" x-model="query" @input.debounce.350ms="reload(1)" placeholder="Название предмета"
+                class="w-full rounded-md border border-neutral-800 bg-neutral-900 px-3 py-2 text-sm text-neutral-200 placeholder:text-neutral-500 focus:border-emerald-500 focus:outline-none">
         </div>
-        <div class="flex gap-1.5">
+        <div class="flex items-center gap-1.5" :class="isItemsTab ? '' : 'ml-auto'">
             <template x-for="opt in [['all','Все'],['owned','Собранные'],['missing','Не собранные']]" :key="opt[0]">
                 <button type="button" @click="setFilter(opt[0])"
-                    :class="filter === opt[0] ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-neutral-900 text-slate-300 border-neutral-800 hover:border-neutral-600'"
-                    class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors" x-text="opt[1]"></button>
+                    :class="filter === opt[0] ? 'border-neutral-700 bg-neutral-800 text-white' : 'border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white'"
+                    class="rounded-md border px-3 py-2 text-xs font-medium transition-colors" x-text="opt[1]"></button>
             </template>
         </div>
     </div>
 
-    <!-- Сетка карточек коллекции -->
-    <div class="relative" @click.outside="menuOpen = null">
+    <!-- Сетка карточек коллекции: 8 колонок на десктопе -->
+    <div class="relative" @click.outside="closeMenu()">
         <template x-if="!cards.length">
-            <div class="rounded-xl border border-neutral-800 bg-[#141414] p-8 text-center text-sm text-slate-400">
-                Ничего не найдено. Попробуйте изменить поиск или фильтр.
+            <div class="rounded-lg border border-neutral-800 bg-neutral-900/60 p-8 text-center text-sm text-neutral-400">
+                Ничего не найдено.
+                <button type="button" @click="resetFilters()" class="ml-1 font-semibold text-emerald-400 hover:text-emerald-300">Сбросить фильтры</button>
             </div>
         </template>
 
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
             <template x-for="card in cards" :key="card.entity_type + ':' + card.entity_id">
-                <div class="relative rounded-xl border bg-[#141414] p-3 transition-all duration-200"
-                    :class="card.owned ? 'border-emerald-500/70' : 'border-neutral-800 opacity-55 grayscale'">
-                    <button type="button" @click.stop="toggleMenu(card)"
-                        class="absolute top-1.5 right-1.5 z-20 w-7 h-7 rounded-lg bg-neutral-900/90 border border-neutral-700 text-neutral-300 hover:text-white hover:bg-neutral-800 text-sm font-bold leading-none"
-                        aria-label="Меню">•••</button>
+                <div class="relative rounded-lg border bg-neutral-900 transition-colors"
+                    :style="openMenuId === menuKey(card) ? 'z-index:40;' : 'z-index:10;'"
+                    :class="card.owned ? 'border-emerald-500' : 'border-neutral-800'">
 
-                    <div class="relative flex items-center justify-center h-24 mb-2 rounded-lg overflow-hidden"
-                        :style="card.is_cosmetic && card.type === 'background'
-                            ? 'background-image: linear-gradient(to top, rgba(0,0,0,0.55), rgba(0,0,0,0.1)), url(' + card.icon + '); background-size: cover; background-position: center;'
-                            : 'background:#171717;'">
-                        <img :src="card.icon" class="object-contain"
-                            :class="card.type === 'avatar' ? 'h-20 w-20' : (card.type === 'background' ? 'h-24 w-24 opacity-0' : 'h-16 w-16')"
-                            :style="card.type === 'avatar' ? 'image-rendering: pixelated;' : ''" alt="">
-                    </div>
+                    <!-- ФОН: прямоугольное превью во всю ширину -->
+                    <template x-if="card.type === 'background'">
+                        <div class="relative h-20 w-full overflow-hidden rounded-t-lg">
+                            <img :src="card.icon" class="h-20 w-full object-cover" alt="">
+                            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
+                        </div>
+                    </template>
+                    <template x-if="card.type === 'background'">
+                        <div class="absolute right-1 top-1 z-20">
+                            <button type="button" @click.stop="toggleMenu(card)"
+                                class="h-6 w-6 rounded-md border border-neutral-700 bg-black/70 text-xs font-bold leading-none text-neutral-300 hover:bg-neutral-800 hover:text-white"
+                                aria-label="Меню">•••</button>
+                            <div x-show="openMenuId === menuKey(card)" x-cloak
+                                class="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-xl">
+                                <button type="button" @click.stop="openDetails(card)"
+                                    class="block w-full px-3 py-2 text-left text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white">Осмотреть</button>
+                                <button type="button" x-show="isOwn && card.owned" @click.stop="applyCosmetic(card)"
+                                    class="block w-full px-3 py-2 text-left text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white">Установить как фон</button>
+                            </div>
+                        </div>
+                    </template>
 
-                    <p class="truncate text-sm font-semibold" :class="card.rarity_class" x-text="card.name"></p>
-                    <p class="mt-0.5 truncate text-[11px] text-slate-500"
-                        x-text="(card.owned ? '✓ ' : '') + card.rarity_name + (card.is_cosmetic ? '' : ' · Ур. ' + card.level)"></p>
+                    <!-- АВАТАР / ПРЕДМЕТ: квадратная карточка со спрайтом -->
+                    <template x-if="card.type !== 'background'">
+                        <div class="flex aspect-square w-full flex-col items-center justify-between p-3">
+                            <div class="absolute right-1.5 top-1.5 z-20">
+                                <button type="button" @click.stop="toggleMenu(card)"
+                                    class="h-6 w-6 rounded-md border border-neutral-700 bg-neutral-800/90 text-xs font-bold leading-none text-neutral-300 hover:bg-neutral-700 hover:text-white"
+                                    aria-label="Меню">•••</button>
+                                <div x-show="openMenuId === menuKey(card)" x-cloak
+                                    class="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-xl">
+                                    <button type="button" @click.stop="openDetails(card)"
+                                        class="block w-full px-3 py-2 text-left text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white">Осмотреть</button>
+                                    <button type="button" x-show="isOwn && card.owned && card.is_cosmetic && card.type === 'avatar'"
+                                        @click.stop="applyCosmetic(card)"
+                                        class="block w-full px-3 py-2 text-left text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white">Установить как аватар</button>
+                                    <a x-show="!card.is_cosmetic" :href="card.url"
+                                        class="block w-full px-3 py-2 text-left text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white">Страница предмета</a>
+                                </div>
+                            </div>
+                            <div class="flex w-full flex-1 items-center justify-center pt-3">
+                                <img :src="card.icon" class="h-full max-h-[3.5rem] w-full max-w-[3.5rem] object-contain"
+                                    :style="card.type === 'avatar' ? 'image-rendering: pixelated;' : ''"
+                                    :class="card.owned ? '' : 'opacity-60 grayscale'" alt="">
+                            </div>
+                            <p class="mt-1 w-full truncate text-center text-[11px] font-medium" :class="card.rarity_class" x-text="card.name"></p>
+                            <div x-show="card.active" x-cloak class="absolute bottom-1 left-1 h-2 w-2 rounded-full bg-emerald-500"></div>
+                        </div>
+                    </template>
 
-                    <div x-show="card.active" x-cloak class="mt-1 inline-flex items-center rounded-full bg-emerald-600/20 border border-emerald-600/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300">Установлено</div>
-
-                    <div x-show="menuOpen === card.entity_type + ':' + card.entity_id" x-cloak
-                        class="absolute right-1.5 top-9 z-50 w-52 origin-top-right rounded-xl bg-neutral-900 border border-neutral-700 shadow-2xl overflow-hidden">
-                        <button type="button" @click.stop="openDetails(card)"
-                            class="w-full text-left px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800 hover:text-white">Осмотреть</button>
-                        <template x-if="isOwn && card.owned && card.is_cosmetic && card.type === 'background'">
-                            <button type="button" @click.stop="applyCosmetic(card)"
-                                class="w-full text-left px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800 hover:text-white">Установить как фон</button>
-                        </template>
-                        <template x-if="isOwn && card.owned && card.is_cosmetic && card.type === 'avatar'">
-                            <button type="button" @click.stop="applyCosmetic(card)"
-                                class="w-full text-left px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800 hover:text-white">Установить как аватар</button>
-                        </template>
-                        <template x-if="!card.is_cosmetic">
-                            <a :href="card.url" class="block w-full text-left px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800 hover:text-white">Инспекция предмета</a>
-                        </template>
-                    </div>
+                    <!-- Подпись карточки фона -->
+                    <p x-show="card.type === 'background'" x-cloak
+                        class="truncate px-2 py-1.5 text-[11px] font-medium" :class="card.rarity_class" x-text="card.name"></p>
                 </div>
             </template>
         </div>
     </div>
 
-    <!-- Пагинация (для вкладки «Предметы») -->
-    <div x-show="data.total_pages > 1" x-cloak class="flex items-center justify-center gap-3">
-        <button type="button" @click="reload(data.page - 1)" :disabled="data.page <= 1 || loading"
-            class="rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-sm font-semibold text-neutral-200 disabled:opacity-40">← Назад</button>
-        <span class="text-xs text-slate-400" x-text="data.page + ' / ' + data.total_pages"></span>
-        <button type="button" @click="reload(data.page + 1)" :disabled="data.page >= data.total_pages || loading"
-            class="rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-sm font-semibold text-neutral-200 disabled:opacity-40">Вперёд →</button>
+    <!-- Пагинация (вкладка «Предметы») -->
+    <div x-show="(data.total_pages || 1) > 1" x-cloak class="flex items-center justify-center gap-3">
+        <button type="button" @click="reload((data.page || 1) - 1)" :disabled="(data.page || 1) <= 1 || loading"
+            class="rounded-md border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-sm font-semibold text-neutral-200 disabled:opacity-40">← Назад</button>
+        <span class="text-xs tabular-nums text-neutral-400" x-text="(data.page || 1) + ' / ' + (data.total_pages || 1)"></span>
+        <button type="button" @click="reload((data.page || 1) + 1)" :disabled="(data.page || 1) >= (data.total_pages || 1) || loading"
+            class="rounded-md border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-sm font-semibold text-neutral-200 disabled:opacity-40">Вперёд →</button>
     </div>
 
     <!-- Модалка: карточка коллекции (предмет / фон / аватар) -->
@@ -267,39 +265,59 @@
         class="fixed inset-0 z-[120] flex items-center justify-center px-4 py-6 bg-black/70" @click.self="chestModalOpen = false">
         <div class="w-full max-w-md rounded-xl bg-[#141414] border border-neutral-800 shadow-2xl overflow-hidden">
             <div class="flex items-center justify-between px-5 py-4 border-b border-neutral-800">
-                <h3 class="text-lg font-bold text-neutral-100">Сундук коллекции</h3>
+                <h3 class="text-lg font-bold text-neutral-100">Сундук</h3>
                 <button type="button" @click="chestModalOpen = false" class="w-8 h-8 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-300" aria-label="Закрыть">×</button>
             </div>
             <div class="px-5 py-4 space-y-3">
-                <div class="flex items-center gap-3">
-                    <img src="/img/misc/chest.png" class="h-14 w-14 object-contain shrink-0" alt="">
-                    <div>
-                        <p class="text-sm font-semibold text-slate-100">Соберите 30 уникальных позиций категории</p>
-                        <p class="text-xs text-slate-400" x-text="data.chest ? ('Прогресс: ' + data.chest.in_step + ' / ' + data.chest.step + ' · осталось ' + data.chest.to_next) : ''"></p>
+                <div class="flex flex-col items-center text-center">
+                    <img src="/img/misc/chest.png" class="h-16 w-16 object-contain shrink-0" alt="">
+                    <p class="mt-1 text-xs text-neutral-400 tabular-nums">
+                        Прогресс: <span x-text="chestInStep"></span> / <span x-text="chestStep"></span>
+                        <span x-show="!chestClaimable" x-cloak> · осталось <span x-text="chestToNext"></span></span>
+                    </p>
+                </div>
+
+                <template x-if="!chestClaimable">
+                    <div class="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200">
+                        Вы ещё не выполнили требования для открытия этого сундука. Соберите ещё
+                        <span class="font-bold" x-text="chestToNext"></span>
+                        уникальных позиций.
+                    </div>
+                </template>
+
+                <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-3">
+                    <p class="text-xs uppercase tracking-wider text-neutral-500 mb-2">Открытие этого сундука принесёт вам:</p>
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-sm text-neutral-200">
+                            <span class="flex items-center gap-2"><img src="/img/misc/emerald.png" class="w-5 h-5 object-contain" alt=""> Изумруды</span>
+                            <span class="font-bold tabular-nums" x-text="'× ' + chestReward.diamonds"></span>
+                        </div>
+                        <div class="flex items-center justify-between text-sm text-neutral-200">
+                            <span class="flex items-center gap-2"><img src="/img/misc/coin.png" class="w-5 h-5 object-contain" alt=""> Золото</span>
+                            <span class="font-bold tabular-nums" x-text="'× ' + chestReward.gold"></span>
+                        </div>
+                        <div class="flex items-center justify-between text-sm text-neutral-200">
+                            <span class="flex items-center gap-2">
+                                <img src="/img/keys/bronze.png" class="w-5 h-5 object-contain" alt="">
+                                <img src="/img/keys/silver.png" class="w-5 h-5 object-contain" alt="">
+                                <img src="/img/keys/gold.png" class="w-5 h-5 object-contain" alt="">
+                                Случайный ключ
+                            </span>
+                            <span class="font-bold tabular-nums">× 1</span>
+                        </div>
                     </div>
                 </div>
-                <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-3">
-                    <p class="text-xs uppercase tracking-wider text-slate-500 mb-2">Возможные награды</p>
-                    <ul class="space-y-1.5 text-sm text-slate-200">
-                        <li class="flex items-center gap-2"><img src="/img/misc/coin.png" class="w-4 h-4 object-contain" alt=""> Золото (растёт с каждым сундуком)</li>
-                        <li class="flex items-center gap-2"><img src="/img/misc/emerald.png" class="w-4 h-4 object-contain" alt=""> Изумруды</li>
-                        <li class="flex items-center gap-2">
-                            <img src="/img/keys/bronze.png" class="w-4 h-4 object-contain" alt="">
-                            <img src="/img/keys/silver.png" class="w-4 h-4 object-contain" alt="">
-                            <img src="/img/keys/gold.png" class="w-4 h-4 object-contain" alt="">
-                            Один случайный ключ
-                        </li>
-                    </ul>
-                </div>
             </div>
-            <div class="flex justify-end gap-2 px-5 py-3 border-t border-neutral-800">
+            <div class="flex justify-center gap-2 px-5 py-3 border-t border-neutral-800">
                 <?php if ($isOwn): ?>
-                <button type="button" x-show="data.chest && data.chest.claimable" x-cloak
-                    @click="chestModalOpen = false; chestAction()"
-                    class="rounded-lg bg-[#f8b896] hover:bg-[#f5a67c] px-4 py-2 text-sm font-semibold text-neutral-900">Открыть сундук</button>
+                <button type="button" x-show="chestClaimable" x-cloak @click="claimFromModal()" :disabled="chestBusy"
+                    class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 px-4 py-2 text-sm font-semibold text-white transition-colors">
+                    <span x-show="chestBusy" x-cloak class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    Открыть сундук
+                </button>
                 <?php endif; ?>
                 <button type="button" @click="chestModalOpen = false"
-                    class="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm font-semibold text-neutral-300 hover:bg-neutral-800">Закрыть</button>
+                    class="rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm font-semibold text-neutral-300 hover:bg-neutral-800">Закрыть</button>
             </div>
         </div>
     </div>

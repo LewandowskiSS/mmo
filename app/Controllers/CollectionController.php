@@ -33,6 +33,9 @@ class CollectionController extends Game
 
     private const PER_PAGE = 24;
 
+    /** Порядок вкладок: Аватары → Предметы → Фоны (как в SimpleMMO). */
+    private const TABS_ORDER = ['avatars', 'items', 'backgrounds'];
+
     /** id текущего персонажа из сессии (0 — гость). */
     private function viewerId(): int
     {
@@ -123,9 +126,9 @@ class CollectionController extends Game
         $avOwned = $this->countOwnedCosmetics($targetId, 'avatar', $avRows);
 
         $tabs = [
+            'avatars'     => ['label' => 'Аватары', 'owned' => $avOwned, 'total' => count($avRows)],
             'items'       => ['label' => 'Предметы', 'owned' => $itemOwned, 'total' => $itemTotal],
             'backgrounds' => ['label' => 'Фоны', 'owned' => $bgOwned, 'total' => count($bgRows)],
-            'avatars'     => ['label' => 'Аватары', 'owned' => $avOwned, 'total' => count($avRows)],
         ];
 
         $entity = $tab === 'backgrounds' ? CollectionService::TYPE_BACKGROUND
@@ -153,6 +156,7 @@ class CollectionController extends Game
             'avatar_url'   => base_url(Cosmetics::avatarPath($avatarPath)),
             'tab'          => $tab,
             'tabs'         => $tabs,
+            'tabs_order'   => self::TABS_ORDER,
             'entity'       => $entity,
             'total'        => ['owned' => $ownedCount, 'total' => $totalCount, 'percent' => $totalCount > 0 ? (int) round($ownedCount / $totalCount * 100) : 0],
             'chest'        => $chests[$tab],

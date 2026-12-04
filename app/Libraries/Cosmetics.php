@@ -178,7 +178,7 @@ class Cosmetics
         $safe = self::resolvePath((string) $path, $type);
         $safe = str_replace(["'", '"', '(', ')', '\\'], ['%27', '%22', '%28', '%29', '%5C'], $safe);
 
-        return esc($safe, 'attr');
+        return esc('/' . $safe, 'attr');
     }
 
     /**
@@ -191,7 +191,7 @@ class Cosmetics
         $safe = self::resolvePath((string) $path, self::TYPE_BACKGROUND);
         $safe = str_replace(["'", '"', '(', ')', '\\', '&'], ['%27', '%22', '%28', '%29', '%5C', '%26'], $safe);
 
-        return $gradient . "url('" . $safe . "'); background-size: cover; background-position: center;";
+        return $gradient . "url('/" . $safe . "'); background-size: cover; background-position: center;";
     }
 
     /** Путь фона персонажа для шаблона/JSON (с фолбэком на default). */

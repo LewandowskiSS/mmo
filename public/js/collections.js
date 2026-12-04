@@ -1,10 +1,6 @@
-<?php
-
 /**
  * Страница «Коллекции» (/collections): Alpine-компонент collectionsPage.
- *
- * Вкладки предметов/фонов/аватаров, поиск и фильтры через GET /collections/data,
- * меню карточек, модалка осмотра, предпросмотр косметики и наградной сундук.
+ * Вкладки, поиск/фильтры через GET /collections/data, меню карточек, модалки.
  */
 (function () {
     document.addEventListener('alpine:init', () => {
@@ -16,6 +12,7 @@
             isOwn: false,
             loading: false,
             menuOpen: null,
+            openMenuId: null,
             detailOpen: false,
             detail: null,
             previewOpen: false,
@@ -28,13 +25,94 @@
                 this.avatarPreview = this.data.avatar_url || '';
             },
 
+            /** Порядок вкладок: Аватары → Предметы → Фоны. */
+            get tabKeys() {
+                return (this.data && Array.isArray(this.data.tabs_order) && this.data.tabs_order.length)
+                    ? this.data.tabs_order
+                    : ['avatars', 'items', 'backgrounds'];
+            },
+
+            /** Подпись вкладки по ключу (нужна геттером: внутри x-for `data` — это итерация). */
+            tabLabel(key) {
+                return (this.data && this.data.tabs && this.data.tabs[key]) ? this.data.tabs[key].label : '';
+            },
+
+            /** Счётчик `собрано / всего` вкладки. */
+            tabCounter(key) {
+                const t = this.data && this.data.tabs ? this.data.tabs[key] : null;
+                return t ? (t.owned + ' / ' + t.total) : '0 / 0';
+            },
+
+            /** Текущая вкладка — предметы (у них есть поиск/фильтры/редкости). */
+            get isItemsTab() {
+                return this.tab === 'items';
+            },
+
             get cards() {
                 return (this.data && this.data.cards) || [];
             },
 
+            get totalOwned() {
+                return this.data && this.data.total ? this.data.total.owned : 0;
+            },
+
+            get totalAll() {
+                return this.data && this.data.total ? this.data.total.total : 0;
+            },
+
+            get totalPercent() {
+                return this.data && this.data.total ? this.data.total.percent : 0;
+            },
+
+            get chest() {
+                return (this.data && this.data.chest) || {};
+            },
+
+            get chestInStep() {
+                return Number(this.chest.in_step) || 0;
+            },
+
+            get chestStep() {
+                return Number(this.chest.step) || 30;
+            },
+
+            get chestPercent() {
+                const pct = Number(this.chest.percent);
+                return Number.isFinite(pct) ? pct : 0;
+            },
+
+            get chestClaimable() {
+                return !!this.chest.claimable;
+            },
+
+            get chestToNext() {
+                return Number(this.chest.to_next) || 0;
+            },
+
+            /** Возможные награды следующего сундука (для модалки). */
+            get chestReward() {
+                const milestone = Number(this.chest.next_milestone) || this.chestStep;
+                return {
+                    gold: 250 + milestone * 10,
+                    diamonds: Math.max(1, Math.floor(milestone / 10)),
+                };
+            },
+
             get chestCount() {
                 const claimed = this.data && this.data.chest ? this.data.chest.claimed : null;
-                return claimed ? Object.keys(claimed).length : 0;
+                return claimed && typeof claimed === 'object' ? Object.keys(claimed).length : 0;
+            },
+
+            /** Открыть модалку сундука. */
+            openChest() {
+                this.chestModalOpen = true;
+            },
+
+            /** Сброс фильтров и поиска (пустой результат сетки). */
+            resetFilters() {
+                this.query = '';
+                this.filter = 'all';
+                this.reload(1);
             },
 
             syncUrl() {
@@ -88,14 +166,27 @@
                 this.reload(1);
             },
 
+            /** Уникальный ключ карточки для открытого меню `•••`. */
+            menuKey(card) {
+                return card ? card.entity_type + ':' + card.entity_id : '';
+            },
+
+            /** Клик вне карточки/меню: закрыть дропдаун. */
+            closeMenu() {
+                this.openMenuId = null;
+                this.menuOpen = null;
+            },
+
             toggleMenu(card) {
-                const key = card.entity_type + ':' + card.entity_id;
-                this.menuOpen = this.menuOpen === key ? null : key;
+                const key = this.menuKey(card);
+                this.openMenuId = this.openMenuId === key ? null : key;
+                this.menuOpen = this.openMenuId;
             },
 
             openDetails(card) {
                 this.detail = card;
                 this.previewOpen = false;
+                this.openMenuId = null;
                 this.menuOpen = null;
                 this.detailOpen = true;
             },
@@ -132,8 +223,14 @@
                 this.chestModalOpen = true;
             },
 
+            /** Открыть сундук из модалки (только когда порог набран). */
+            claimFromModal() {
+                this.chestModalOpen = false;
+                this.claimChest();
+            },
+
             async claimChest() {
-                if (this.chestBusy) return;
+                if (this.chestBusy || !this.data || !this.data.chest || !this.data.chest.claimable) return;
                 this.chestBusy = true;
                 try {
                     const data = await Game.post('/collections/claim-chest', { tab: this.tab }, 0);
