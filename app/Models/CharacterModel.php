@@ -26,5 +26,6 @@ class CharacterModel extends Model
         'location_id',
         'mining_level', 'mining_xp',
         'crafting_level', 'crafting_xp', 'crafting_claimed_level', 'craft_rewards_claimed',
+        'active_username_colour_id', 'quest_points', 'max_quest_points',
     ];
 }

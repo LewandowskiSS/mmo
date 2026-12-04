@@ -189,6 +189,16 @@ if (window.Swal && Swal.defaults) {
         }
     }
 
+    /** Обновить цвет никнейма в мини-карточке сайдбара без перезагрузки. */
+    function applyNameStyle(style, cls) {
+        const root = document.querySelector('[x-data^="layout("]');
+        const layoutComponent = root && window.Alpine ? Alpine.$data(root) : null;
+        if (layoutComponent && layoutComponent.st) {
+            layoutComponent.st.nameStyle = style || '';
+            layoutComponent.st.nameClass = cls || '';
+        }
+    }
+
     // Обновить статы персонажа на панели по объекту state
     function updateState(s) {
         if (!s) return;
@@ -269,7 +279,7 @@ if (window.Swal && Swal.defaults) {
     window.addEventListener('focus', () => refreshCsrf());
 
     window.Game = {
-        csrfToken, refreshCsrf, syncCsrf, setCsrf, post, get, toast, updateState, applyCosmetics, COOLDOWN_MS,
+        csrfToken, refreshCsrf, syncCsrf, setCsrf, post, get, toast, updateState, applyCosmetics, applyNameStyle, COOLDOWN_MS,
         fmt: formatCurrency,
         isImage: (e) => typeof e === 'string' && e.startsWith('/'),
     };
@@ -325,6 +335,8 @@ function layout(seed = {}) {
             hpNextIn: seed.hpNextIn || 0,
             profileBg: seed.profileBg || 'img/bg/default.png',
             profileAvatar: seed.profileAvatar || 'img/avatars/default.png',
+            nameStyle: seed.nameStyle || '',
+            nameClass: seed.nameClass || '',
         },
 
         /** Путь ассета (public/) → URL для <img>/background-image. */
@@ -475,6 +487,8 @@ function layout(seed = {}) {
                 // Косметика профиля: мини-карточка в сайдбаре обновляется без перезагрузки
                 if (s.profile_bg) this.st.profileBg = s.profile_bg;
                 if (s.profile_avatar) this.st.profileAvatar = s.profile_avatar;
+                if (s.username_style !== undefined) this.st.nameStyle = s.username_style || '';
+                if (s.username_class !== undefined) this.st.nameClass = s.username_class || '';
         },
     };
 }

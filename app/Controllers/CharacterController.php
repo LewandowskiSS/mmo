@@ -291,6 +291,257 @@ class CharacterController extends Game
         ]);
     }
 
+    /** Страница конструктора цвета никнейма (/user/character/username-colour). */
+    public function username_colour()
+    {
+        $character = $this->currentCharacter();
+        if (! $character) {
+            return redirect()->to('/login');
+        }
+
+        $db = db_connect();
+        $colours = $db->table('character_username_colours')
+            ->where('character_id', (int) $character->id)
+            ->orderBy('id', 'DESC')
+            ->get()->getResultArray();
+
+        $activeId  = (int) ($character->active_username_colour_id ?? 0);
+        $activeRow = null;
+        foreach ($colours as $c) {
+            if ((int) $c['id'] === $activeId) {
+                $activeRow = $c;
+                break;
+            }
+        }
+
+        return view('user/username_colour', [
+            'character' => $character,
+            'diamonds'  => (int) ($character->diamonds ?? 0),
+            'seed'      => json_encode([
+                'id'       => (int) $character->id,
+                'name'     => (string) $character->name,
+                'diamonds' => (int) ($character->diamonds ?? 0),
+                'colours'  => \App\Libraries\UsernameColour::serializeRows($colours),
+                'active'   => $activeRow ? \App\Libraries\UsernameColour::serializeRow($activeRow) : null,
+                'prices'   => \App\Libraries\UsernameColour::PRICES,
+                'presets'  => \App\Libraries\UsernameColour::presetList(),
+            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP),
+        ]);
+    }
+
+    /** Создание и покупка нового стиля ника (POST /user/character/username-colour/create). */
+    public function createUsernameColour()
+    {
+        $me = $this->currentCharacter();
+        if (! $me) {
+            return $this->unauthorized();
+        }
+
+        $result = \App\Libraries\UsernameColour::validateRequest($this->request);
+        if (isset($result['error'])) {
+            return $this->response->setJSON(['success' => false, 'message' => $result['error']]);
+        }
+
+        $style = $result['style'];
+        $price = \App\Libraries\UsernameColour::price($style['style_type']);
+        $db    = db_connect();
+        $db->transBegin();
+        try {
+            $row = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [(int) $me->id])->getRow();
+            if (! $row) {
+                throw new \RuntimeException('Character not found');
+            }
+            if ((int) $row->diamonds < $price) {
+                $db->transRollback();
+                return $this->response->setJSON(['success' => false, 'message' => 'Недостаточно изумрудов (нужно ' . $price . ')']);
+            }
+
+            $db->table('character_username_colours')->where('character_id', (int) $row->id)->update(['is_equipped' => 0]);
+            $db->table('character_username_colours')->insert([
+                'character_id' => (int) $row->id,
+                'style_type'   => $style['style_type'],
+                'preset_code'  => $style['preset_code'],
+                'angle'        => $style['angle'],
+                'colors_json'  => $style['colors_json'],
+                'is_equipped'  => 1,
+                'created_at'   => date('Y-m-d H:i:s'),
+            ]);
+            $newId = (int) $db->insertID();
+            $db->table('characters')->where('id', (int) $row->id)->update([
+                'diamonds'                  => (int) $row->diamonds - $price,
+                'active_username_colour_id' => $newId,
+            ]);
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Create username colour failed');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Create username colour failed: {message}', ['message' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Не удалось создать цвет']);
+        }
+
+        $fresh   = (new CharacterModel())->find($me->id);
+        $colours = $db->table('character_username_colours')->where('character_id', (int) $me->id)->orderBy('id', 'DESC')->get()->getResultArray();
+        $styleRow = (object) [
+            'style_type'  => $style['style_type'],
+            'preset_code' => $style['preset_code'],
+            'angle'       => $style['angle'],
+            'colors_json' => $style['colors_json'],
+        ];
+
+        return $this->response->setJSON([
+            'success'   => true,
+            'message'   => 'Цвет ника создан и надет!',
+            'colours'   => \App\Libraries\UsernameColour::serializeRows($colours),
+            'active_id' => $newId,
+            'diamonds'  => (int) $fresh->diamonds,
+            'name'      => (string) $fresh->name,
+            'style'     => \App\Libraries\UsernameColour::renderStyle($styleRow),
+            'character' => $this->statPayload($fresh),
+            'state'     => $this->characterState($fresh),
+        ]);
+    }
+
+    /** Сброс активного стиля ника (бесплатно, не удаляя из списка). */
+    public function resetUsernameColour()
+    {
+        $me = $this->currentCharacter();
+        if (! $me) {
+            return $this->unauthorized();
+        }
+
+        $db = db_connect();
+        $db->transBegin();
+        try {
+            $row = $db->query('SELECT id FROM characters WHERE id = ? FOR UPDATE', [(int) $me->id])->getRow();
+            if (! $row) {
+                throw new \RuntimeException('Character not found');
+            }
+            $db->table('character_username_colours')->where('character_id', (int) $row->id)->update(['is_equipped' => 0]);
+            $db->table('characters')->where('id', (int) $row->id)->update(['active_username_colour_id' => null]);
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Reset username colour failed');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Не удалось сбросить цвет']);
+        }
+
+        $fresh   = (new CharacterModel())->find($me->id);
+        $colours = $db->table('character_username_colours')->where('character_id', (int) $me->id)->orderBy('id', 'DESC')->get()->getResultArray();
+
+        return $this->response->setJSON([
+            'success'   => true,
+            'message'   => 'Цвет ника сброшен по умолчанию',
+            'colours'   => \App\Libraries\UsernameColour::serializeRows($colours),
+            'active_id' => null,
+            'character' => $this->statPayload($fresh),
+        ]);
+    }
+
+    /** Надеть один из сохранённых стилей (POST /user/character/username-colour/{id}). */
+    public function toggleUsernameColour($id = null)
+    {
+        $me = $this->currentCharacter();
+        if (! $me) {
+            return $this->unauthorized();
+        }
+        $colourId = (int) $id;
+        if ($colourId < 1) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Неверный стиль']);
+        }
+
+        $db    = db_connect();
+        $found = $db->table('character_username_colours')->where('id', $colourId)->where('character_id', (int) $me->id)->get()->getRow();
+        if (! $found) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Стиль не найден']);
+        }
+
+        $db->transBegin();
+        try {
+            $row = $db->query('SELECT id FROM characters WHERE id = ? FOR UPDATE', [(int) $me->id])->getRow();
+            if (! $row) {
+                throw new \RuntimeException('Character not found');
+            }
+            $db->table('character_username_colours')->where('character_id', (int) $row->id)->update(['is_equipped' => 0]);
+            $db->table('character_username_colours')->where('id', $colourId)->where('character_id', (int) $row->id)->update(['is_equipped' => 1]);
+            $db->table('characters')->where('id', (int) $row->id)->update(['active_username_colour_id' => $colourId]);
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Equip username colour failed');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Не удалось надеть стиль']);
+        }
+
+        $fresh   = (new CharacterModel())->find($me->id);
+        $colours = $db->table('character_username_colours')->where('character_id', (int) $me->id)->orderBy('id', 'DESC')->get()->getResultArray();
+
+        return $this->response->setJSON([
+            'success'   => true,
+            'message'   => 'Стиль надет',
+            'colours'   => \App\Libraries\UsernameColour::serializeRows($colours),
+            'active_id' => $colourId,
+            'style'     => \App\Libraries\UsernameColour::renderStyle((object) $found),
+            'character' => $this->statPayload($fresh),
+        ]);
+    }
+
+    /** Удалить сохранённый стиль (POST /user/character/username-colour/{id}/delete). */
+    public function deleteUsernameColour($id = null)
+    {
+        $me = $this->currentCharacter();
+        if (! $me) {
+            return $this->unauthorized();
+        }
+        $colourId = (int) $id;
+        if ($colourId < 1) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Неверный стиль']);
+        }
+
+        $db    = db_connect();
+        $found = $db->table('character_username_colours')->where('id', $colourId)->where('character_id', (int) $me->id)->get()->getRow();
+        if (! $found) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Стиль не найден']);
+        }
+
+        $db->transBegin();
+        try {
+            $row = $db->query('SELECT id, active_username_colour_id FROM characters WHERE id = ? FOR UPDATE', [(int) $me->id])->getRow();
+            if (! $row) {
+                throw new \RuntimeException('Character not found');
+            }
+            // Если удаляем активный — снимаем активный цвет по умолчанию.
+            if ((int) ($row->active_username_colour_id ?? 0) === $colourId) {
+                $db->table('characters')->where('id', (int) $row->id)->update(['active_username_colour_id' => null]);
+            }
+            $db->table('character_username_colours')->where('id', $colourId)->where('character_id', (int) $row->id)->delete();
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Delete username colour failed');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Не удалось удалить стиль']);
+        }
+
+        $fresh   = (new CharacterModel())->find($me->id);
+        $colours = $db->table('character_username_colours')->where('character_id', (int) $me->id)->orderBy('id', 'DESC')->get()->getResultArray();
+        $activeId = (int) ($fresh->active_username_colour_id ?? 0);
+
+        return $this->response->setJSON([
+            'success'   => true,
+            'message'   => 'Стиль удалён',
+            'colours'   => \App\Libraries\UsernameColour::serializeRows($colours),
+            'active_id' => $activeId ?: null,
+            'character' => $this->statPayload($fresh),
+        ]);
+    }
+
     /**
      * Атомарное списание изумрудов вместе с целевым апдейтом (транзакция + FOR UPDATE).
      * Возвращает true при успехе либо строку с текстом ошибки.
@@ -383,6 +634,8 @@ class CharacterController extends Game
                 'energy_percent' => min(100, (int) round($energy / $maxEn * 100)),
             ],
             'slots'       => $this->slotPayload($character),
+            'nameStyle'   => \App\Libraries\UsernameColour::activeStyle((int) $character->id)['style'],
+            'nameClass'   => \App\Libraries\UsernameColour::activeStyle((int) $character->id)['class'],
             'cosmetics'   => [
                 'bg'     => Cosmetics::backgroundPath($character->profile_bg ?? null),
                 'avatar' => Cosmetics::avatarPath($character->profile_avatar ?? null),

@@ -32,7 +32,7 @@ window.__CHAR_SEED__ = <?= json_encode($seed, JSON_UNESCAPED_UNICODE | JSON_HEX_
             <div class="mx-auto w-20 h-20 rounded-full bg-neutral-950/70 border-2 border-neutral-800/80 flex items-center justify-center overflow-hidden">
                 <img :src="avatarUrl()" class="w-full h-full object-contain p-1" style="image-rendering: pixelated;" alt="Аватар">
             </div>
-            <div class="mt-3 text-lg font-bold text-neutral-100 drop-shadow">
+            <div class="mt-3 text-lg font-bold drop-shadow" :class="nameClass || 'text-neutral-100'" :style="nameStyle || ''">
                 <span x-text="name"></span><span class="text-neutral-400 font-mono">#<span x-text="tag"></span></span>
             </div>
             <div class="text-sm text-neutral-300">Уровень <span x-text="level"></span></div>
@@ -54,6 +54,7 @@ window.__CHAR_SEED__ = <?= json_encode($seed, JSON_UNESCAPED_UNICODE | JSON_HEX_
                         class="absolute left-0 mt-2 z-50 w-52 origin-top rounded-xl bg-neutral-900 border border-neutral-700/80 shadow-2xl overflow-hidden text-left">
                         <button type="button" @click="openCosmetic('bg'); customizeOpen = false" class="w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Сменить фон</button>
                         <button type="button" @click="openCosmetic('avatar'); customizeOpen = false" class="w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Сменить аватар</button>
+                        <a href="/user/character/username-colour" class="block w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Цвет никнейма</a>
                         <div class="border-t border-neutral-800"></div>
                         <button type="button" @click="openMotto(); customizeOpen = false" class="w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Девиз</button>
                         <button type="button" @click="openRename(); customizeOpen = false" class="w-full text-left px-4 py-2.5 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors">Имя</button>

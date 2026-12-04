@@ -92,6 +92,9 @@ abstract class BaseController extends Controller
                 $profileBg     = \App\Libraries\Cosmetics::backgroundPath($character->profile_bg ?? null);
                 $profileAvatar = \App\Libraries\Cosmetics::avatarPath($character->profile_avatar ?? null);
 
+                // Активный стиль цвета никнейма для карточки в сайдбаре.
+                $nameStyle = \App\Libraries\UsernameColour::activeStyle((int) $character->id);
+
                 self::$layoutData = [
                     'characterName'      => $character->name,
                     'characterTag'       => $character->tag ?? '0000',
@@ -125,6 +128,8 @@ abstract class BaseController extends Controller
                     'userId'             => (int) session()->get('user_id'),
                     'characterProfileBg'     => $profileBg,
                     'characterProfileAvatar' => $profileAvatar,
+                    'characterNameStyle'     => $nameStyle['style'],
+                    'characterNameClass'     => $nameStyle['class'],
                     'hasClaimableTasks'  => $hasClaimableTasks,
                 ];
             }

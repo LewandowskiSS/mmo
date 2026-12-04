@@ -2591,6 +2591,8 @@ class Game extends BaseController
             // Косметика профиля (карточка в сайдбаре обновляется без перезагрузки)
             'profile_bg'     => \App\Libraries\Cosmetics::backgroundPath($character->profile_bg ?? null),
             'profile_avatar' => \App\Libraries\Cosmetics::avatarPath($character->profile_avatar ?? null),
+            'username_style' => \App\Libraries\UsernameColour::activeStyle((int) $character->id)['style'],
+            'username_class' => \App\Libraries\UsernameColour::activeStyle((int) $character->id)['class'],
         ];
     }
 

@@ -32,6 +32,17 @@ $routes->post('character/set-cosmetic', 'CharacterController::setCosmetic');
 $routes->post('user/character/cosmetic', 'CharacterController::setCosmetic');
 $routes->get('game/character', 'CharacterController::index');
 
+// Цвет никнейма
+$routes->get('user/character/username-colour', 'CharacterController::username_colour');
+$routes->post('user/character/username-colour/create', 'CharacterController::createUsernameColour');
+$routes->post('user/character/username-colour/reset', 'CharacterController::resetUsernameColour');
+$routes->post('user/character/username-colour/(:num)', 'CharacterController::toggleUsernameColour/$1');
+$routes->post('user/character/username-colour/(:num)/delete', 'CharacterController::deleteUsernameColour/$1');
+
+// Изумрудный магазин
+$routes->get('emerald-store', 'EmeraldStoreController::index');
+$routes->post('emerald-store/buy', 'EmeraldStoreController::buy');
+
 // Авторизация
 $routes->get('login', 'Auth::login');
 $routes->post('login', 'Auth::login');

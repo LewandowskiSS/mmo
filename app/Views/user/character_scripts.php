@@ -14,6 +14,8 @@ document.addEventListener('alpine:init', () => {
             skills: seed.skills || { mining_level: 1, crafting_level: 1 },
             progress: seed.progress || { hp: 0, max_hp: 1, hp_percent: 0, energy: 0, max_energy: 1, energy_percent: 0 },
             slots: seed.slots || [],
+            nameStyle: seed.nameStyle || '',
+            nameClass: seed.nameClass || '',
             cosmetics: seed.cosmetics || { bg: 'img/bg/default.png', avatar: 'img/avatars/default.png', options: { background: [], avatar: [] } },
 
             cosmeticOpen: false,
@@ -74,6 +76,8 @@ document.addEventListener('alpine:init', () => {
                 this.progress = c.progress;
                 if (c.slots) this.slots = c.slots;
                 if (c.cosmetics) this.cosmetics = c.cosmetics;
+                if (c.nameStyle !== undefined) this.nameStyle = c.nameStyle || '';
+                if (c.nameClass !== undefined) this.nameClass = c.nameClass || '';
                 // Синхронизируем шапку/сайдбар с новым именем и номером.
                 const root = document.querySelector('[x-data^="layout("]');
                 const layout = root && window.Alpine ? Alpine.$data(root) : null;

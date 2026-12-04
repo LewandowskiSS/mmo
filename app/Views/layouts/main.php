@@ -231,6 +231,16 @@
         .rarity-celestial, .rarity-exotic, .rarity-mythic, .rarity-ancient { animation: none; }
     }
 
+    /* Анимированный градиент цветного никнейма (конструктор /user/character/username-colour) */
+    @keyframes username-gradient {
+        from { background-position: 0% 50%; }
+        to   { background-position: 100% 50%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .username-gradient-anim { animation: none !important; }
+    }
+
+
     /* Единый графитовый стиль модалок SweetAlert2 (вместо дефолтного синего #1e293b) */
     .swal2-popup {
         background: #171717 !important;
@@ -269,6 +279,8 @@
     'userId'    => (int) (\App\Controllers\BaseController::$layoutData['userId'] ?? 0),
     'profileBg' => \App\Libraries\Cosmetics::backgroundPath(\App\Controllers\BaseController::$layoutData['characterProfileBg'] ?? null),
     'profileAvatar' => \App\Libraries\Cosmetics::avatarPath(\App\Controllers\BaseController::$layoutData['characterProfileAvatar'] ?? null),
+    'nameStyle' => (string) (\App\Controllers\BaseController::$layoutData['characterNameStyle'] ?? ''),
+    'nameClass' => (string) (\App\Controllers\BaseController::$layoutData['characterNameClass'] ?? ''),
 ]), ENT_QUOTES, 'UTF-8') ?>)">
 
     <!-- SVG sprite: sidebar action icons -->
@@ -326,7 +338,10 @@
                             style="image-rendering: pixelated;" alt="" data-sidebar-profile-avatar-img>
                     </span>
                     <span class="flex flex-col min-w-0 leading-tight">
-                        <span class="text-[13px] text-white font-bold truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]" x-text="st.name + '#' + st.tag"></span>
+                        <span class="text-[13px] font-bold truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"
+                            :class="[st.nameClass || '', st.nameClass ? '' : 'text-white']"
+                            :style="st.nameStyle || ''"
+                            x-text="st.name + '#' + st.tag"></span>
                         <span class="text-[11px] text-slate-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">Lv. <span class="font-semibold text-white" x-text="st.level"></span></span>
                     </span>
                     <svg class="ml-auto w-3.5 h-3.5 shrink-0 text-slate-200 drop-shadow transition-transform" :class="statsOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -356,7 +371,7 @@
                 <div id="profile-currencies" class="profile-accordion" :style="{gridTemplateRows: currenciesOpen ? '1fr' : '0fr'}" :inert="!currenciesOpen"><div>
                     <div class="profile-row"><span>Золото</span><span class="profile-value"><img src="/img/misc/coin.png" class="inline-block w-4 h-4 object-contain align-middle" alt=""><span id="st-gold" x-text="fmt(st.gold)"></span></span></div>
                     <div class="profile-row"><span>Банк</span><span class="profile-value"><img src="/img/misc/coin.png" class="inline-block w-4 h-4 object-contain align-middle" alt=""><span id="st-bank" x-text="fmt(st.bank)"></span></span></div>
-                    <div class="profile-row"><span>Изумруды</span><span class="profile-value"><img src="/img/misc/emerald.png" class="inline-block w-4 h-4 object-contain align-middle" alt=""><span id="st-diamonds" x-text="fmt(st.diamonds || 0)"></span><a href="/game/shop" class="profile-action" style="padding:2px 10px">Купить</a></span></div>
+                    <div class="profile-row"><span>Изумруды</span><span class="profile-value"><img src="/img/misc/emerald.png" class="inline-block w-4 h-4 object-contain align-middle" alt=""><span id="st-diamonds" x-text="fmt(st.diamonds || 0)"></span><a href="/emerald-store" class="profile-action" style="padding:2px 10px">Купить</a></span></div>
                 </div></div>
                 <div class="profile-divider" style="margin:10px 0"></div>
                 <button type="button" class="profile-heading" @click="toggleProfileSection('attributesOpen')" :aria-expanded="attributesOpen" aria-controls="profile-attributes">Характеристики<svg :style="{transform: attributesOpen ? 'rotate(180deg)' : 'rotate(0deg)'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -479,6 +494,10 @@
                         </a>
                         <a href="/game/chests" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white">
                             <img src="/img/misc/chest.png" class="w-5 h-5 object-contain shrink-0" alt=""> Сундуки
+                        </a>
+                        <?php $emeraldActive = str_starts_with(trim(uri_string(), '/'), 'emerald-store'); ?>
+                        <a href="/emerald-store" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 hover:text-white <?= $emeraldActive ? 'bg-slate-700 text-white' : 'text-slate-300' ?>">
+                            <img src="/img/misc/emerald.png" class="w-5 h-5 object-contain shrink-0" style="image-rendering: pixelated;" alt=""> Изумрудный магазин
                         </a>
                         <a href="/game/leaderboard" class="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white">
                             <?= game_icon('/img/misc/coin.png', 'h-5 w-5') ?> Топ игроков

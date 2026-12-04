@@ -59,7 +59,7 @@ $numShort = function ($n): string {
                     class="absolute inset-0 w-full h-full object-contain p-1" style="image-rendering: pixelated;" alt="Аватар <?= esc($character->name, 'attr') ?>">
             </div>
             <div class="pb-1 min-w-0">
-                <p class="text-xl md:text-2xl font-bold text-emerald-400 truncate"><?= esc($character->name) ?> <span class="text-neutral-400 font-mono text-base">#<?= esc($character->tag) ?></span></p>
+                <p class="text-xl md:text-2xl font-bold truncate"><span class="<?= esc($profileNameClass ?? '') ?> <?= empty($profileNameClass) ? 'text-emerald-400' : '' ?>" style="<?= esc($profileNameStyle ?? '', 'attr') ?>"><?= esc($character->name) ?></span> <span class="text-neutral-400 font-mono text-base">#<?= esc($character->tag) ?></span></p>
                 <p class="text-sm text-neutral-300 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span>Уровень <span id="pf-level"><?= (int) $character->level ?></span></span>
                     <span class="inline-flex items-center gap-1.5 text-neutral-400">
