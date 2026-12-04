@@ -199,6 +199,31 @@ if (window.Swal && Swal.defaults) {
         }
     }
 
+    /**
+     * Нормализация ответа /game/state в camelCase-снимок для сцен
+     * (сцена Путешествия /walk и т.п.). Никаких побочных эффектов —
+     * только чтение полей, пришедших от сервера.
+     */
+    function stateSeed(s) {
+        const src = s || {};
+        return {
+            level: Number(src.level) || 0,
+            xp: Number(src.xp) || 0,
+            xpNeeded: Number(src.xp_needed) || 0,
+            gold: Number(src.gold) || 0,
+            hp: Number(src.hp) || 0,
+            maxHp: Number(src.max_hp) || 0,
+            energy: Number(src.energy) || 0,
+            maxEnergy: Number(src.max_energy) || 0,
+            attack: Number(src.attack) || 0,
+            defense: Number(src.defense) || 0,
+            profileBg: src.profile_bg || 'img/bg/default.png',
+            profileAvatar: src.profile_avatar || 'img/avatars/default.png',
+            nameStyle: src.username_style || '',
+            nameClass: src.username_class || '',
+        };
+    }
+
     // Обновить статы персонажа на панели по объекту state
     function updateState(s) {
         if (!s) return;
@@ -279,7 +304,7 @@ if (window.Swal && Swal.defaults) {
     window.addEventListener('focus', () => refreshCsrf());
 
     window.Game = {
-        csrfToken, refreshCsrf, syncCsrf, setCsrf, post, get, toast, updateState, applyCosmetics, applyNameStyle, COOLDOWN_MS,
+        csrfToken, refreshCsrf, syncCsrf, setCsrf, post, get, toast, updateState, applyCosmetics, applyNameStyle, stateSeed, COOLDOWN_MS,
         fmt: formatCurrency,
         isImage: (e) => typeof e === 'string' && e.startsWith('/'),
     };

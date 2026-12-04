@@ -39,6 +39,19 @@ class Game extends BaseController
     public const AUTO_INVEST_PERCENTS = [0, 5, 10, 20];
     // Допустимые масштабы графика динамики вклада.
     public const INVESTMENT_CHART_PERIODS = ['24h', '7d', 'all'];
+    // Сцена путешествия (/walk): максимум шагов за одну серию (только тратит энергию).
+    public const TRAVEL_MAX_BATCH = 10;
+    /**
+     * Оригинальные фоны биомов (public/img/bg/, генератор tools/generate_bg.php)
+     * для сцены путешествия. Привязка идёт по slug локации (фолбэк — префикс
+     * slug и название), дефолт — «Шепчущая чаща».
+     */
+    protected const TRAVEL_BIOME_MAP = [
+        'quiet_valley' => 'forest_whisper',
+        'stone_pass'   => 'dunes_ash',
+        'sunset_coast' => 'dunes_ash',
+    ];
+    protected const TRAVEL_BIOME_DEFAULT = 'forest_whisper';
     /** ID предмета «Медная руда» в items — определяется по названию и типу. */
     private function copperOreItemId(): int
     {
@@ -99,7 +112,7 @@ class Game extends BaseController
         $xpNeeded  = $this->xpNeeded($character->level);
         $location  = $this->currentLocation($character);
 
-        return view('game/walk', [
+        return view('game/walk', array_merge([
             'character'      => $character,
             'location'       => $location,
             'xp_needed'      => $xpNeeded,
@@ -111,7 +124,188 @@ class Game extends BaseController
                 ->where('character_id', $character->id)
                 ->orderBy('id', 'DESC')
                 ->findAll(5),
-        ]);
+        ], $this->travelScene($character, $location)));
+    }
+
+    /**
+     * Данные сцены путешествия для `/walk`: фон биома текущей локации
+     * (только оригинальные изображения из public/img/bg/), косметика и цвет
+     * активного никнейма, бейджи бонусов, доступные локации и стартовые
+     * зелья из сумки. Никаких сторонних иллюстраций на странице нет.
+     *
+     * @return array<string,mixed>
+     */
+    protected function travelScene($character, ?object $location = null): array
+    {
+        $character = $character ?? $this->currentCharacter();
+        if (! $character) {
+            return [];
+        }
+
+        $xc = \App\Libraries\UsernameColour::activeStyle((int) $character->id);
+
+        return [
+            'scene_biome'     => $this->travelBiome($location),
+            'scene_bg'        => $this->travelBackground($location),
+            'scene_avatar'    => \App\Libraries\Cosmetics::avatarPath($character->profile_avatar ?? null),
+            'scene_name'      => (string) $character->name,
+            'scene_tag'       => (string) ($character->tag ?? '0000'),
+            'scene_style'     => (string) $xc['style'],
+            'scene_class'     => (string) $xc['class'],
+            'scene_bonuses'   => $this->travelBonuses($character),
+            'scene_locations' => $this->travelLocations($character),
+            'scene_potions'   => $this->travelPotions($character),
+            'scene_state'     => $this->characterState($character),
+            'scene_max_batch' => self::TRAVEL_MAX_BATCH,
+        ];
+    }
+
+    /**
+     * Код биома локации для сцены путешествия:
+     * forest_whisper (лес) / dunes_ash (пустыня, камни) / frost_gorge (горы, зима) /
+     * basalt_gates (вулканы) / exotic_astral_rift (астрал).
+     */
+    protected function travelBiome(?object $location): string
+    {
+        $slug = strtolower((string) ($location->slug ?? ''));
+        $name = mb_strtolower((string) ($location->name ?? ''));
+        $hay  = $slug . ' ' . $name;
+
+        if ($slug !== '' && isset(self::TRAVEL_BIOME_MAP[$slug])) {
+            return self::TRAVEL_BIOME_MAP[$slug];
+        }
+
+        $patterns = [
+            'exotic_astral_rift' => ['astral', 'rift', 'astra', 'void', 'астрал', 'разлом', 'косм'],
+            'basalt_gates'       => ['volcan', 'basalt', 'lava', 'вулкан', 'базальт', 'лав'],
+            'frost_gorge'        => ['frost', 'ice', 'snow', 'winter', 'гор', 'зим', 'лёд', 'лед', 'снег', 'мороз'],
+            'dunes_ash'          => ['desert', 'dune', 'sand', 'stone', 'canyon', 'пуст', 'дюн', 'пес', 'камен', 'скал'],
+            'forest_whisper'     => ['forest', 'wood', 'valley', 'meadow', 'лес', 'чащ', 'долин', 'луг'],
+        ];
+        foreach ($patterns as $biome => $needles) {
+            foreach ($needles as $needle) {
+                if ($needle !== '' && str_contains($hay, $needle)) {
+                    return $biome;
+                }
+            }
+        }
+
+        return self::TRAVEL_BIOME_DEFAULT;
+    }
+
+    /** Относительный путь фона биома из оригинального набора public/img/bg/. */
+    protected function travelBackground(?object $location): string
+    {
+        $biome = $this->travelBiome($location);
+        $path  = 'img/bg/' . $biome . '.png';
+
+        return is_file(FCPATH . $path) ? $path : 'img/bg/' . self::TRAVEL_BIOME_DEFAULT . '.png';
+    }
+
+    /**
+     * Бонусы сцены путешествия в процентах: опыт, золото, шанс редкости.
+     * Считаются от надетого снаряжения по формуле SimpleMMO: опыт — 3% за
+     * уровень экипировки (максимум 30%), золото — 2% (максимум 30%),
+     * шанс редкости — 1.5% + бонус удачи амулета (максимум 15%).
+     *
+     * @return array<string,int>
+     */
+    protected function travelBonuses($character): array
+    {
+        $rows = db_connect()->table('inventory')
+            ->select('inventory.item_level, items.required_level, items.type')
+            ->join('items', 'items.id = inventory.item_id')
+            ->where('inventory.character_id', (int) $character->id)
+            ->where('inventory.equipped', 1)
+            ->get()->getResult();
+
+        $gearLevelSum = 0;
+        $amuletLevel  = 0;
+        foreach ($rows as $row) {
+            $level = (int) ($row->item_level ?? 0) ?: (int) ($row->required_level ?? 0);
+            $gearLevelSum += max(0, $level);
+            if ((string) $row->type === 'amulet') {
+                $amuletLevel = max(0, $level);
+            }
+        }
+
+        return [
+            'xp'     => min(30, (int) floor($gearLevelSum * 0.03)),
+            'gold'   => min(30, (int) floor($gearLevelSum * 0.02)),
+            'rarity' => min(15, (int) floor($gearLevelSum * 0.015) + (int) floor($amuletLevel * 0.02)),
+        ];
+    }
+
+    /**
+     * Доступные персонажу локации для кнопки «Сменить локацию» на сцене путешествия.
+     * WIP-локации выводим, но помечаем флагом `wip` (переход сервер всё равно отклонит).
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    protected function travelLocations($character): array
+    {
+        $level = (int) $character->level;
+        $out   = [];
+
+        foreach ((new LocationModel())->orderBy('sort_order', 'ASC')->orderBy('id', 'ASC')->findAll() as $loc) {
+            $wip      = (int) $loc->is_wip === 1;
+            $minLevel = (int) $loc->min_level;
+            $out[] = [
+                'id'          => (int) $loc->id,
+                'slug'        => (string) $loc->slug,
+                'name'        => (string) $loc->name,
+                'description' => (string) ($loc->description ?? ''),
+                'image'       => (string) ($loc->image ?? ''),
+                'biome'       => $this->travelBiome($loc),
+                'min_level'   => $minLevel,
+                'travel_cost' => (int) $loc->travel_cost,
+                'wip'         => $wip,
+                'current'     => (int) $loc->id === (int) ($character->location_id ?? 1),
+                'locked'      => $wip || $level < $minLevel,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Лечебные и энергетические зелья из сумки для мгновенного использования
+     * на сцене путешествия. Только расходники с реальным эффектом
+     * (`stat = hp|energy`); надетые и заблокированные строки не участвуют.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    protected function travelPotions($character): array
+    {
+        $rows = db_connect()->table('inventory')
+            ->select('inventory.id AS inv_id, inventory.quantity, items.name, items.stat, items.value, items.emoji, items.rarity')
+            ->join('items', 'items.id = inventory.item_id')
+            ->where('inventory.character_id', (int) $character->id)
+            ->where('inventory.equipped', 0)
+            ->where('items.type', 'consumable')
+            ->whereIn('items.stat', ['hp', 'energy'])
+            ->orderBy('items.stat', 'ASC')
+            ->orderBy('items.value', 'ASC')
+            ->get()->getResult();
+
+        $out = [];
+        foreach ($rows as $row) {
+            $icon = (string) game_icon_src((string) $row->emoji, 'consumable');
+            if ($icon === '') {
+                $icon = (string) $row->stat === 'energy' ? '/img/misc/energy_potion.png' : '/img/misc/health_potion.png';
+            }
+            $out[] = [
+                'inv_id'   => (int) $row->inv_id,
+                'name'     => (string) $row->name,
+                'stat'     => (string) $row->stat,
+                'value'    => (int) $row->value,
+                'quantity' => (int) $row->quantity,
+                'rarity'   => (string) ($row->rarity ?: 'common'),
+                'icon'     => $icon,
+            ];
+        }
+
+        return $out;
     }
 
     public function walk()
@@ -136,6 +330,104 @@ class Game extends BaseController
         $this->incrementCounter($character->id, 'steps_total');
 
         return $this->response->setJSON($this->walkEvent($character));
+    }
+
+    /**
+     * Серия шагов («Спринт») со сцены путешествия: до TRAVEL_MAX_BATCH шагов одним
+     * запросом. Каждый шаг списывает 1 энергию (обычная прогулка бесплатна),
+     * поэтому быстрый путь честно ограничен ресурсом. Розыгрыш идёт той же
+     * функцией walkEvent(), но событие боя прерывает серию (бой нужно отыграть).
+     * Списывание энергии и персонаж-строка блокируются в транзакции FOR UPDATE.
+     */
+    public function walkBatch()
+    {
+        $character = $this->currentCharacter();
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        if ($character->last_step_at && (time() - strtotime($character->last_step_at)) < 2) {
+            return $this->response->setJSON([
+                'success' => false,
+                'type'    => 'cooldown',
+                'message' => 'Не так быстро! Подожди пару секунд.',
+                'state'   => $this->characterState($character),
+            ]);
+        }
+
+        $steps = (int) $this->request->getPost('steps');
+        if ($steps < 1) {
+            $steps = 3;
+        }
+        $steps = min(self::TRAVEL_MAX_BATCH, $steps);
+
+        if ((int) $character->energy < $steps) {
+            return $this->response->setJSON([
+                'success' => false,
+                'type'    => 'no_energy',
+                'message' => 'Недостаточно энергии: спринт требует 1 энергию за шаг.',
+                'state'   => $this->characterState($character),
+            ]);
+        }
+
+        $db = db_connect();
+        $db->transBegin();
+        try {
+            $fresh = $db->query('SELECT * FROM characters WHERE id = ? FOR UPDATE', [(int) $character->id])->getRow();
+            if (! $fresh || (int) $fresh->energy < $steps) {
+                $db->transRollback();
+                return $this->response->setJSON([
+                    'success' => false,
+                    'type'    => 'no_energy',
+                    'message' => 'Недостаточно энергии: спринт требует 1 энергию за шаг.',
+                    'state'   => $this->characterState($character),
+                ]);
+            }
+
+            $db->table('characters')->where('id', (int) $fresh->id)->update([
+                'energy'          => (int) $fresh->energy - $steps,
+                'last_energy_at'  => date('Y-m-d H:i:s'),
+                'last_step_at'    => date('Y-m-d H:i:s'),
+                'steps_total'     => (int) $fresh->steps_total + $steps,
+            ]);
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Sprint energy update failed');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Walk sprint failed: {message}', ['message' => $e->getMessage()]);
+
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Не удалось выполнить спринт']);
+        }
+
+        $character = (new CharacterModel())->find($character->id);
+        $this->progressTask($character->id, 'walk', $steps);
+
+        $event = $this->walkEvent($character);
+        $event['batch'] = ['steps' => $steps, 'energy_spent' => $steps];
+
+        return $this->response->setJSON($event);
+    }
+
+    /**
+     * JSON для быстрого меню «Зелья» на сцене путешествия: актуальный список
+     * зелий из сумки и состояние персонажа (после лечения список обновляется).
+     */
+    public function walkPotions()
+    {
+        $character = $this->currentCharacter();
+        if (! $character) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
+        }
+
+        $character = $this->regenHp($this->regenEnergy($character));
+
+        return $this->response->setJSON([
+            'success' => true,
+            'potions' => $this->travelPotions($character),
+            'state'   => $this->characterState($character),
+        ]);
     }
 
     public function locations()

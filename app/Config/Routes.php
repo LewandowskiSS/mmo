@@ -52,6 +52,8 @@ $routes->get('logout', 'Auth::logout');
 
 // Игровые действия
 $routes->post('game/walk', 'Game::walk');
+$routes->post('game/walk-batch', 'Game::walkBatch');
+$routes->get('game/walk/potions', 'Game::walkPotions');
 $routes->post('game/skip', 'Game::skip');
 $routes->get('game/battle', 'Game::battle');
 
