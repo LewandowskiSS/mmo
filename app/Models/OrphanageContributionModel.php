@@ -17,6 +17,9 @@ class OrphanageContributionModel extends Model
         'cycle_date',
         'character_id',
         'gold_amount',
+        'currency',
+        'fee_paid',
+        'diamonds_amount',
         'created_at',
     ];
 }

@@ -52,26 +52,39 @@ class OrphanageController extends Game
             return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Не авторизован']);
         }
 
+        // Источник: gold (на руках, 2.5%) | bank_gold (в банке, 5%) | diamonds (без комиссии).
+        $source = trim((string) $this->request->getPost('currency'));
+        if (! in_array($source, ['gold', 'bank_gold', 'diamonds'], true)) {
+            $source = 'gold';
+        }
+
         $raw    = trim((string) $this->request->getPost('amount'));
         $amount = preg_match('/^\d{1,12}$/', $raw) ? (int) $raw : 0;
 
-        if ($amount < OrphanageService::MIN_DONATION) {
+        $min = $source === 'diamonds' ? OrphanageService::MIN_DIAMOND_DONATION : OrphanageService::MIN_DONATION;
+        if ($amount < $min) {
             return $this->json([
                 'success' => false,
-                'message' => 'Введите сумму не меньше ' . OrphanageService::MIN_DONATION . ' золота.',
+                'message' => $source === 'diamonds'
+                    ? 'Введите не меньше ' . OrphanageService::MIN_DIAMOND_DONATION . ' изумруда.'
+                    : 'Введите сумму не меньше ' . OrphanageService::MIN_DONATION . ' золота.',
                 'status'  => OrphanageService::getStatus((int) $character->id),
             ]);
         }
 
-        $result = OrphanageService::donate((int) $character->id, $amount);
+        $result = OrphanageService::donate((int) $character->id, $source, $amount);
         $fresh  = $this->currentCharacter();
 
         return $this->json([
-            'success' => (bool) $result['success'],
-            'message' => (string) $result['message'],
-            'amount'  => (int) ($result['amount'] ?? 0),
-            'status'  => OrphanageService::getStatus((int) $character->id),
-            'state'   => $fresh ? $this->characterState($fresh) : null,
+            'success'  => (bool) $result['success'],
+            'message'  => (string) $result['message'],
+            'amount'   => (int) ($result['amount'] ?? 0),
+            'cost'     => (int) ($result['cost'] ?? 0),
+            'fee'      => (int) ($result['fee'] ?? 0),
+            'currency' => (string) ($result['currency'] ?? $source),
+            'credited' => (int) ($result['credited'] ?? 0),
+            'status'   => OrphanageService::getStatus((int) $character->id),
+            'state'    => $fresh ? $this->characterState($fresh) : null,
         ]);
     }
 }
