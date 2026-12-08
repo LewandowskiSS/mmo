@@ -53,7 +53,7 @@ $formatGold = static function (int $n): string {
             <a href="/game/chests" class="text-xs text-sky-400 hover:text-sky-300 flex justify-center items-center gap-1">К сундукам <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></a>
         </div>
         <div class="bg-slate-800 rounded-lg p-4 border border-slate-700">
-            <img src="/img/misc/character.png" class="w-6 h-6 mx-auto mb-1 object-contain" alt="прогресс">
+            <img src="<?= esc(base_url(\App\Libraries\Cosmetics::avatarPath($character->profile_avatar ?? null)), 'attr') ?>" class="w-6 h-6 mx-auto mb-1 object-contain" style="image-rendering: pixelated;" alt="аватар персонажа">
             <p class="font-bold">Ур. <?= esc($character->level) ?></p>
             <p class="text-xs text-slate-400 mb-1">Твой прогресс</p>
             <a href="/game/leaderboard" class="text-xs text-sky-400 hover:text-sky-300 flex items-center justify-center gap-1">Топ игроков <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></a>

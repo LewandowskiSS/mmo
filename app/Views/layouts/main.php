@@ -394,11 +394,12 @@
                         <img :src="avatarSrc(st.profileAvatar)" class="w-full h-full object-contain p-0.5"
                             style="image-rendering: pixelated;" alt="" data-sidebar-profile-avatar-img>
                     </span>
-                    <span class="flex flex-col min-w-0 leading-tight">
-                        <span class="text-[13px] font-bold truncate"
-                            :class="[st.nameClass || '', st.nameClass ? '' : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]']"
-                            :style="st.nameStyle || ''"
-                            x-text="st.name + '#' + st.tag"></span>
+                    <span class="flex flex-col min-w-0 flex-1 leading-tight">
+                        <span class="flex min-w-0 text-[13px] font-bold" :title="st.name + '#' + st.tag">
+                            <span class="truncate min-w-0"
+                                :class="[st.nameClass || '', st.nameClass ? '' : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]']"
+                                :style="st.nameStyle || ''" x-text="st.name"></span><span class="shrink-0 text-white" x-text="'#' + st.tag"></span>
+                        </span>
                         <span class="text-[11px] text-slate-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">Lv. <span class="font-semibold text-white" x-text="st.level"></span></span>
                     </span>
                     <svg class="ml-auto w-3.5 h-3.5 shrink-0 text-slate-200 drop-shadow transition-transform" :class="statsOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -577,11 +578,11 @@
     <?php endif; ?>
 
     <!-- Контент: отступ слева под сайдбар (только для авторизованных) -->
-    <div class="flex flex-col min-h-screen<?= session()->get('user_id') ? ' md:pl-16' : '' ?>"
+    <div class="flex flex-col min-h-screen min-w-0"
         :class="[<?= session()->get('user_id') ? "(sidebarCollapsed ? 'md:pl-16' : 'md:pl-64')" : "''" ?>, ready ? 'transition-all duration-200' : '']">
 
         <!-- Хедер: бургер (авторизован) / Войти-Регистрация (гость) -->
-        <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-20">
+        <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-30">
             <div class="px-4 py-2.5 flex items-center gap-3 <?= !session()->get('user_id') ? 'justify-end' : '' ?>">
                 <?php if (session()->get('user_id')): ?>
                 <button type="button" class="text-slate-300 hover:text-white text-xl leading-none md:hidden" @click="toggleSidebar()" aria-label="Меню">☰</button>
