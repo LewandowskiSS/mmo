@@ -271,6 +271,7 @@ $resetIn = (int) ($status['reset_in'] ?? 0);
     </div>
 </div>
 
+<script>
 function orphanagePage(initial) {
     const seed = initial || {};
     const ICONS = {
