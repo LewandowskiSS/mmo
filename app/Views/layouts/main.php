@@ -75,6 +75,14 @@
     }
     /* Двухколоночные страницы рынка (фильтры + таблица) шире обычного контента */
     .main-content:has(.market-wide) { max-width: 80rem; }
+    /* Отступ контента под фиксированный левый сайдбар — чистый CSS, без зависимости
+       от инициализации Alpine: свёрнутый сайдбар 4rem (md:w-16), раскрытый 16rem
+       (md:w-64 + body.sidebar-wide). Иначе до старта Alpine заголовки страниц
+       уезжали под <aside> (виден был только «...нилище)» на /game/bank). */
+    @media (min-width: 768px) {
+        .content-shell { padding-left: 4rem; }
+        body.sidebar-wide .content-shell { padding-left: 16rem; }
+    }
     /* Развёрнутый сайдбар: убираем Diamond Store/Support, остаётся Travel + Community */
     @media (min-width: 768px) and (max-width: 1399px) {
         body.sidebar-wide .extra-link { display: none; }
@@ -340,6 +348,12 @@
     'nameClass' => (string) (\App\Controllers\BaseController::$layoutData['characterNameClass'] ?? ''),
 ]), ENT_QUOTES, 'UTF-8') ?>)">
 
+    <?php if (session()->get('user_id')): ?>
+    <!-- Синхронизация ширины сайдбара с отступом контента (.content-shell) до Alpine:
+         первый кадр раскрытого сайдбара больше не перекрывает заголовок страницы. -->
+    <script>if (localStorage.getItem('sidebarCollapsed') !== '1') document.body.classList.add('sidebar-wide');</script>
+    <?php endif; ?>
+
     <!-- SVG sprite: sidebar action icons -->
     <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
         <symbol id="icon-bag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -577,9 +591,11 @@
     <div class="fixed inset-0 z-30 bg-black/60 md:hidden" x-show="sidebarMobile" x-cloak @click="sidebarMobile = false"></div>
     <?php endif; ?>
 
-    <!-- Контент: отступ слева под сайдбар (только для авторизованных) -->
-    <div class="flex flex-col min-h-screen min-w-0"
-        :class="[<?= session()->get('user_id') ? "(sidebarCollapsed ? 'md:pl-16' : 'md:pl-64')" : "''" ?>, ready ? 'transition-all duration-200' : '']">
+    <!-- Контент: отступ слева под сайдбар (только для авторизованных).
+         Геометрия отступа — CSS-класс .content-shell (в <style>): работает сразу,
+         без ожидания Alpine; Alpine отвечает лишь за плавный transition. -->
+    <div class="flex flex-col min-h-screen min-w-0 <?= session()->get('user_id') ? 'content-shell' : '' ?>"
+        :class="ready ? 'transition-all duration-200' : ''">
 
         <!-- Хедер: бургер (авторизован) / Войти-Регистрация (гость) -->
         <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-30">

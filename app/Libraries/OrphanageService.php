@@ -136,12 +136,84 @@ class OrphanageService
         return $tier;
     }
 
-    /** Статус Приюта для страницы и карточки на главной. */
+    /** Ключ кеша серверной части статуса Приюта (Redis/кеш CI4, TTL 10 с). */
+    public const CACHE_STATUS_KEY = 'orphanage:status_v1';
+    public const CACHE_STATUS_TTL = 10;
+
+    /**
+     * Статус Приюта для страницы и карточки на главной.
+     *
+     * Серверная часть (строка цикла, тиры, лента последних вкладов) кешируется
+     * на CACHE_STATUS_TTL секунд, чтобы частые шаги /walk и удары /battle не
+     * дёргали лишний SELECT в MySQL. Личные данные (сегодняшний вклад, истории,
+     * балансы) всегда читаются свежими.
+     */
     public static function getStatus(int $characterId): array
     {
-        $cycle     = self::currentCycle();
+        $base = self::cycleBase();
+
+        $cycle     = $base['cycle'];
         $totalGold = max(0, (int) $cycle->total_gold);
         $personal  = self::personalToday($characterId);
+
+        $reached  = self::reachedTier($totalGold);
+        $isActive = $reached >= 1 && $personal >= self::DAILY_MIN;
+
+        $totals = self::totalAllTime($characterId);
+
+        return [
+            'cycle_date'       => (string) $cycle->cycle_date,
+            'total_gold'       => $totalGold,
+            'tiers'            => $base['tiers'],
+            'reached_tier'     => $reached,
+            'top_percent'      => $base['top_percent'],
+            'reset_in'         => self::secondsUntilReset(),
+            'personal_today'   => $personal,
+            'daily_min'        => self::DAILY_MIN,
+            'personal_percent' => (int) min(100, floor($personal / self::DAILY_MIN * 100)),
+            'is_active'        => $isActive,
+            'active_tier'      => $isActive ? $reached : 0,
+            'buffs'            => self::getActiveBuffs($characterId),
+            'personal_bonus'   => self::PERSONAL_XP_BONUS,
+            'personal_bonus_active' => $isActive,
+            'total_all_time'   => $totals['gold'],
+            'totals'           => $totals,
+            'mine'             => self::personalContributions($characterId),
+            'recent'           => $base['recent'],
+            'min_donation'     => self::MIN_DONATION,
+            'min_diamond_donation' => self::MIN_DIAMOND_DONATION,
+            'diamond_rate'     => self::DIAMOND_GOLD_RATE,
+            'sources'          => [
+                ['key' => 'gold', 'label' => 'Золото на руках', 'fee' => 2.5, 'currency' => 'gold'],
+                ['key' => 'bank_gold', 'label' => 'Золото в банке', 'fee' => 5.0, 'currency' => 'gold'],
+                ['key' => 'diamonds', 'label' => 'Изумруды', 'fee' => 0.0, 'currency' => 'diamonds'],
+            ],
+            'gold_balance'     => self::goldBalance($characterId),
+            'bank_balance'     => self::bankBalance($characterId),
+            'diamond_balance'  => self::diamondBalance($characterId),
+            'history'          => self::contributionHistory($characterId),
+        ];
+    }
+
+    /**
+     * Серверная часть статуса за 10 секунд (Redis-кеш, backup — файловый кеш CI4):
+     * строка цикла, описание тиров, лента последних пожертвований.
+     *
+     * @return array{cycle:object, tiers:array<int,array<string,mixed>>, top_percent:int, recent:array<int,array<string,mixed>>}
+     */
+    private static function cycleBase(): array
+    {
+        try {
+            $cached = cache(self::CACHE_STATUS_KEY);
+            if (is_array($cached) && isset($cached['cycle'], $cached['tiers'])) {
+                return $cached;
+            }
+        } catch (\Throwable $e) {
+            log_message('debug', 'Orphanage cache read failed: {message}', ['message' => $e->getMessage()]);
+        }
+
+        $cycle     = self::currentCycle();
+        $totalGold = max(0, (int) $cycle->total_gold);
 
         $tiers = [];
         foreach (self::TIER_GOALS as $level => $goal) {
@@ -161,42 +233,35 @@ class OrphanageService
             ];
         }
 
-        $reached  = self::reachedTier($totalGold);
-        $isActive = $reached >= 1 && $personal >= self::DAILY_MIN;
-
-        return [
-            'cycle_date'       => (string) $cycle->cycle_date,
-            'total_gold'       => $totalGold,
-            'tiers'            => $tiers,
-            'reached_tier'     => $reached,
-            'top_percent'      => $tiers[count($tiers) - 1]['percent'],
-            'reset_in'         => self::secondsUntilReset(),
-            'personal_today'   => $personal,
-            'daily_min'        => self::DAILY_MIN,
-            'personal_percent' => (int) min(100, floor($personal / self::DAILY_MIN * 100)),
-            'is_active'        => $isActive,
-            'active_tier'      => $isActive ? $reached : 0,
-            'buffs'            => self::getActiveBuffs($characterId),
-            'personal_bonus'   => self::PERSONAL_XP_BONUS,
-            'personal_bonus_active' => $isActive,
-            'total_all_time'   => self::totalAllTime($characterId)['gold'],
-            'totals'           => self::totalAllTime($characterId),
-            'mine'             => self::personalContributions($characterId),
-            'recent'           => self::recentContributions(),
-            'min_donation'     => self::MIN_DONATION,
-            'min_diamond_donation' => self::MIN_DIAMOND_DONATION,
-            'diamond_rate'     => self::DIAMOND_GOLD_RATE,
-            'sources'          => [
-                ['key' => 'gold', 'label' => 'Золото на руках', 'fee' => 2.5, 'currency' => 'gold'],
-                ['key' => 'bank_gold', 'label' => 'Золото в банке', 'fee' => 5.0, 'currency' => 'gold'],
-                ['key' => 'diamonds', 'label' => 'Изумруды', 'fee' => 0.0, 'currency' => 'diamonds'],
-            ],
-            'gold_balance'     => self::goldBalance($characterId),
-            'bank_balance'     => self::bankBalance($characterId),
-            'diamond_balance'  => self::diamondBalance($characterId),
-            'history'          => self::contributionHistory($characterId),
+        $base = [
+            'cycle'       => $cycle,
+            'tiers'       => $tiers,
+            'top_percent' => $tiers[count($tiers) - 1]['percent'],
+            'recent'      => self::recentContributions(),
         ];
+
+        try {
+            cache()->save(self::CACHE_STATUS_KEY, $base, self::CACHE_STATUS_TTL);
+        } catch (\Throwable $e) {
+            log_message('debug', 'Orphanage cache save failed: {message}', ['message' => $e->getMessage()]);
+        }
+
+        return $base;
     }
+
+    /**
+     * Инвалидация кеша серверной части — вызывается сразу после успешной
+     * транзакции пожертвования, чтобы прогресс тиров был виден мгновенно.
+     */
+    public static function invalidateStatusCache(): void
+    {
+        try {
+            cache()->delete(self::CACHE_STATUS_KEY);
+        } catch (\Throwable $e) {
+            log_message('debug', 'Orphanage cache delete failed: {message}', ['message' => $e->getMessage()]);
+        }
+    }
+
 
     /** Баланс золота персонажа для страницы Приюта. */
     public static function goldBalance(int $characterId): int
@@ -583,6 +648,10 @@ class OrphanageService
 
         $personal = self::personalToday($characterId);
         $isActive = self::reachedTier($newTotal) >= 1 && $personal >= self::DAILY_MIN;
+
+        // Сразу после успешной транзакции сбрасываем 10-секундный кеш фонда,
+        // чтобы прогресс тиров и лента вкладов обновились мгновенно.
+        self::invalidateStatusCache();
 
         if ($source === 'diamonds') {
             $message = 'Вы пожертвовали ' . number_format($amount, 0, '.', ' ') . ' изумруд(ов) в Приют ('

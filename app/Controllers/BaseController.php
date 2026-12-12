@@ -46,7 +46,15 @@ abstract class BaseController extends Controller
 
         // Данные персонажа для хедера/меню профиля в лейауте.
         if ($this->session->get('character_id')) {
-            $character = (new \App\Models\CharacterModel())->find($this->session->get('character_id'));
+            $characterId = (int) $this->session->get('character_id');
+
+            // Живой счётчик онлайна (Redis): отметка presence + число игроков «в игре».
+            // Трекер сам ничего не пишет в БД и не роняет страницу, если Redis выключен.
+            \App\Libraries\RedisTracker::touch($characterId);
+            self::$layoutData['onlineCount'] = \App\Libraries\RedisTracker::onlineCount();
+            self::$layoutData['redisOnline'] = \App\Libraries\RedisTracker::isAvailable();
+
+            $character = (new \App\Models\CharacterModel())->find($characterId);
             if ($character) {
                 $xpNeeded = 50 + ((int) $character->level - 1) * 25;
 

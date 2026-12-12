@@ -58,6 +58,15 @@ $formatGold = static function (int $n): string {
             <p class="text-xs text-slate-400 mb-1">Твой прогресс</p>
             <a href="/game/leaderboard" class="text-xs text-sky-400 hover:text-sky-300 flex items-center justify-center gap-1">Топ игроков <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></a>
         </div>
+        <div class="bg-slate-800 rounded-lg p-4 border border-slate-700">
+            <div class="flex items-center justify-center gap-2 mb-1">
+                <span class="inline-block w-2.5 h-2.5 rounded-full <?= ! empty($redis_online) ? 'bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.18)]' : 'bg-slate-500' ?>"></span>
+                <p class="font-bold"><?= (int) ($online_count ?? 0) ?></p>
+            </div>
+            <p class="text-xs text-slate-400 mb-1">В игре</p>
+            <p class="text-[11px] text-slate-500">Онлайн за 5 мин<?= ! empty($redis_online) ? ' · Redis' : '' ?></p>
+        </div>
+    </div>
     <!-- Цель Приюта: прогресс суточного фонда -->
     <?php
     $orph      = $orphanage ?? [];

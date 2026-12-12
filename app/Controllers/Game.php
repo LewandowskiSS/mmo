@@ -95,12 +95,17 @@ class Game extends BaseController
         // Карточка «Цель Приюта» на главной: прогресс суточного фонда и личный бафф.
         $orphanage = \App\Libraries\OrphanageService::getStatus((int) $character->id);
 
+        // Живой счётчик «В игре» (Redis, Sorted Set online:characters).
+        $onlineCount = (int) (self::$layoutData['onlineCount'] ?? \App\Libraries\RedisTracker::onlineCount());
+
         return view('game/dashboard', [
             'character'       => $character,
             'tasks_completed' => $tasksCompleted,
             'tasks_total'     => self::TASK_LIMITS['daily'] ?? 5,
             'keys_total'      => $keysTotal,
             'orphanage'       => $orphanage,
+            'online_count'    => $onlineCount,
+            'redis_online'    => (bool) (self::$layoutData['redisOnline'] ?? \App\Libraries\RedisTracker::isAvailable()),
         ]);
     }
 
