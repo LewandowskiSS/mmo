@@ -150,3 +150,8 @@ $routes->get('item/inspect/(:num)', 'MarketController::inspect/$1');
 $routes->get('item/stats/(:num)', 'MarketController::stats/$1');
 $routes->get('item/priceStats/(:num)', 'MarketController::priceStats/$1');
 $routes->post('inventory/toggle-lock', 'Game::toggleLock');
+
+// Игровой чат (виджет в layouts/main.php): поллинг, отправка, предметы игрока
+$routes->get('chat/messages', 'ChatController::messages');
+$routes->post('chat/send', 'ChatController::send');
+$routes->get('chat/my-items', 'ChatController::myItems');

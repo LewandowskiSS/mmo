@@ -49,6 +49,7 @@
     <script defer src="<?= base_url('js/alpine.min.js') ?>"></script>
     <script src="<?= base_url('js/sweetalert2.all.min.js') ?>"></script>
     <script src="/js/game.js"></script>
+    <script src="<?= base_url('js/chat_widget.js') ?>"></script>
     <script src="<?= base_url('js/chart.umd.min.js') ?>"></script>
     <link rel="stylesheet" href="/css/theme.css">
     <style>[x-cloak]{display:none!important}
@@ -633,6 +634,8 @@
             <span class="inline-flex items-center gap-1 align-middle"><img src="/img/misc/fight.png" class="w-3.5 h-3.5 object-contain" alt=""> Моя ММО · v<?= esc(trim((string) @file_get_contents(ROOTPATH . 'VERSION'))) ?></span>
         </footer>
     </div>
+
+    <?= $this->include('layouts/_chat_widget') ?>
 
 </body>
 </html>

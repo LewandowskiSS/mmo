@@ -277,6 +277,43 @@ if (window.Swal && Swal.defaults) {
             const root = document.querySelector('[x-data^="layout("]');
             const component = root && window.Alpine && Alpine.$data(root);
             if (component) component.st.miningLevel = s.mining_level;
+
+    // ------------------------------------------------------------------
+    // Игровой чат (виджет в layouts/main.php)
+    // ------------------------------------------------------------------
+    function chatSegments(message, itemsMeta) {
+        const meta = itemsMeta || {};
+        const pattern = /(\[item:(\d+)\]|@[A-Za-z0-9а-яА-ЯёЁ_-]{2,20})/gu;
+        const out = [];
+        let last = 0;
+        let shown = 0;
+        let m;
+        while ((m = pattern.exec(message)) !== null) {
+            if (m.index > last) {
+                out.push({ type: 'text', text: message.slice(last, m.index) });
+            }
+            if (m[2] !== undefined) {
+                const item = meta[m[2]];
+                if (item && shown < 3) {
+                    out.push({ type: 'item', meta: item });
+                    shown++;
+                } else {
+                    out.push({ type: 'text', text: m[0] });
+                }
+            } else {
+                out.push({ type: 'mention', text: m[0] });
+            }
+            last = pattern.lastIndex;
+        }
+        if (last < message.length) {
+            out.push({ type: 'text', text: message.slice(last) });
+        }
+        return out;
+    }
+
+    window.Game = window.Game || {};
+    window.Game.chatSegments = chatSegments;
+
         }
 
         const walkBtn = document.getElementById('walk-btn');
