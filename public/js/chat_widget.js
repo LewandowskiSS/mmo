@@ -1,7 +1,11 @@
 /**
  * Global Chat Widget for MMO (Alpine.js)
+ *
+ * Инлайн-предметы без hover-тултипов, модалка осмотра предмета (/chat/item/{id}),
+ * карточка игрока и сообщения по «⋮» (/chat/player/{id}), локальный чёрный список,
+ * жалобы (/chat/report) и логическое удаление (/chat/message/{id}/delete).
  */
-(function() {
+(function () {
     function parseSegments(rawText, itemsMeta) {
         if (!rawText) return [];
         var meta = itemsMeta || {};
@@ -12,42 +16,53 @@
 
         while ((match = regex.exec(rawText)) !== null) {
             if (match.index > lastIdx) {
-                tokens.push({
-                    type: 'text',
-                    value: rawText.substring(lastIdx, match.index)
-                });
+                tokens.push({ type: 'text', value: rawText.substring(lastIdx, match.index) });
             }
             if (match[1]) {
                 var itemId = parseInt(match[2], 10);
                 var it = meta[itemId];
                 if (it) {
-                    tokens.push({
-                        type: 'item',
-                        id: itemId,
-                        item: it
-                    });
+                    tokens.push({ type: 'item', id: itemId, item: it });
                 } else {
-                    tokens.push({
-                        type: 'text',
-                        value: match[0]
-                    });
+                    tokens.push({ type: 'text', value: match[0] });
                 }
             } else if (match[3]) {
-                tokens.push({
-                    type: 'mention',
-                    value: match[3]
-                });
+                tokens.push({ type: 'mention', value: match[3] });
             }
             lastIdx = regex.lastIndex;
         }
 
         if (lastIdx < rawText.length) {
-            tokens.push({
-                type: 'text',
-                value: rawText.substring(lastIdx)
-            });
+            tokens.push({ type: 'text', value: rawText.substring(lastIdx) });
         }
+
         return tokens;
+    }
+
+    function assetUrl(path) {
+        if (!path) return '/img/misc/bag.png';
+        if (/^https?:\/\//i.test(path)) return path;
+        return '/' + String(path).replace(/^\/+/, '');
+    }
+
+    function toast(text, type) {
+        if (window.Game && window.Game.toast) {
+            window.Game.toast(text, type || 'info');
+        } else {
+            alert(text);
+        }
+    }
+
+    function csrfToken() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute('content') : '';
+    }
+
+    function syncCsrf(data, headers) {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (!meta) return;
+        var token = (headers && headers.get('X-CSRF-TOKEN')) || (data && data.csrf_hash);
+        if (token) meta.setAttribute('content', token);
     }
 
     function chatWidget() {
@@ -60,91 +75,139 @@
             sending: false,
             pollTimer: null,
             unreadCount: 0,
-            
-            // Popovers
+
+            // поповеры панели
             itemPickerOpen: false,
             itemsLoading: false,
             myItems: [],
             itemSearch: '',
             menuOpen: false,
 
-            // Tooltip
-            hoveredItem: null,
+            // модалка предмета
+            itemModalOpen: false,
+            itemLoading: false,
+            itemModal: { item: null },
 
-            init() {
-                var saved = localStorage.getItem('chat_open');
-                this.open = saved === '1';
+            // модалка игрока
+            playerModalOpen: false,
+            playerLoading: false,
+            playerModal: {},
+            activeMessage: null,
 
-                document.addEventListener('visibilitychange', () => {
+            // локальный игнор
+            blockedIds: [],
+
+            init: function () {
+                this.open = localStorage.getItem('chat_open') === '1';
+                this.blockedIds = this.loadBlocked();
+
+                document.addEventListener('visibilitychange', function () {
                     if (document.hidden) {
                         this.stopPolling();
                     } else if (this.open) {
                         this.startPolling();
                     }
-                });
+                }.bind(this));
 
                 if (this.open) {
                     this.startPolling();
                     this.loadInitial();
                 }
 
-                this.$watch('open', (val) => {
+                this.$watch('open', function (val) {
                     localStorage.setItem('chat_open', val ? '1' : '0');
                     if (val) {
                         this.unreadCount = 0;
                         this.startPolling();
                         this.loadInitial();
-                        this.$nextTick(() => this.scrollToBottom());
+                        this.$nextTick(this.scrollToBottom.bind(this));
                     } else {
                         this.stopPolling();
                         this.itemPickerOpen = false;
                         this.menuOpen = false;
                     }
-                });
+                }.bind(this));
 
-                this.$watch('channel', () => {
+                this.$watch('channel', function () {
                     this.messages = [];
                     this.lastId = 0;
                     this.loadInitial();
-                });
+                }.bind(this));
             },
 
-            toggle() {
+            asset: assetUrl,
+
+            toggle: function () {
                 this.open = !this.open;
             },
 
-            setChannel(ch) {
+            setChannel: function (ch) {
                 if (ch === 'guild') {
-                    if (window.Game && window.Game.toast) {
-                        window.Game.toast('Доступно после вступления в гильдию', 'info');
-                    }
+                    toast('Доступно после вступления в гильдию', 'info');
                     return;
                 }
                 this.channel = ch;
                 this.menuOpen = false;
             },
 
-            channelLabel() {
+            channelLabel: function () {
                 if (this.channel === 'trade') return 'Торговля';
                 if (this.channel === 'support') return 'Помощь';
                 return 'Общий';
             },
 
-            startPolling() {
-                this.stopPolling();
-                this.pollTimer = setInterval(() => {
-                    this.poll();
-                }, 2500);
+            // ---------- Игнор ----------
+
+            loadBlocked: function () {
+                try {
+                    var raw = JSON.parse(localStorage.getItem('chat_blocked') || '[]');
+                    return Array.isArray(raw) ? raw.map(Number).filter(Boolean) : [];
+                } catch (e) {
+                    return [];
+                }
             },
 
-            stopPolling() {
+            saveBlocked: function () {
+                localStorage.setItem('chat_blocked', JSON.stringify(this.blockedIds));
+            },
+
+            visibleMessages: function () {
+                if (!this.blockedIds.length) return this.messages;
+                var blocked = this.blockedIds;
+                return this.messages.filter(function (m) {
+                    return blocked.indexOf(Number(m.character_id)) === -1;
+                });
+            },
+
+            toggleBlockPlayer: function (id) {
+                var num = Number(id);
+                if (!num) return;
+                var idx = this.blockedIds.indexOf(num);
+                if (idx >= 0) {
+                    this.blockedIds.splice(idx, 1);
+                    toast('Игрок разблокирован', 'success');
+                } else {
+                    this.blockedIds.push(num);
+                    toast('Игрок скрыт из чата', 'success');
+                }
+                this.saveBlocked();
+            },
+
+            // ---------- Поллинг ----------
+
+            startPolling: function () {
+                this.stopPolling();
+                this.pollTimer = setInterval(this.poll.bind(this), 2500);
+            },
+
+            stopPolling: function () {
                 if (this.pollTimer) {
                     clearInterval(this.pollTimer);
                     this.pollTimer = null;
                 }
             },
 
-            async loadInitial() {
+            loadInitial: async function () {
                 try {
                     var res = await fetch('/chat/messages?channel=' + encodeURIComponent(this.channel) + '&after_id=0', {
                         headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
@@ -152,19 +215,19 @@
                     if (!res.ok) return;
                     var data = await res.json();
                     if (data && data.success && Array.isArray(data.messages)) {
-                        this.messages = data.messages.map(m => {
+                        this.messages = data.messages.map(function (m) {
                             m.segments = parseSegments(m.message, m.items_meta);
                             return m;
                         });
                         this.lastId = data.last_id || (this.messages.length ? this.messages[this.messages.length - 1].id : 0);
-                        this.$nextTick(() => this.scrollToBottom());
+                        this.$nextTick(this.scrollToBottom.bind(this));
                     }
                 } catch (e) {
                     console.error('Chat load error:', e);
                 }
             },
 
-            async poll() {
+            poll: async function () {
                 if (!this.open || document.hidden) return;
                 try {
                     var res = await fetch('/chat/messages?channel=' + encodeURIComponent(this.channel) + '&after_id=' + this.lastId, {
@@ -174,31 +237,27 @@
                     var data = await res.json();
                     if (data && data.success && Array.isArray(data.messages) && data.messages.length > 0) {
                         var shouldScroll = this.isNearBottom();
-                        data.messages.forEach(m => {
-                            if (!this.messages.some(existing => existing.id === m.id)) {
+                        var self = this;
+                        data.messages.forEach(function (m) {
+                            if (!self.messages.some(function (existing) { return existing.id === m.id; })) {
                                 m.segments = parseSegments(m.message, m.items_meta);
-                                this.messages.push(m);
+                                self.messages.push(m);
                             }
                         });
                         if (this.messages.length > 50) {
                             this.messages = this.messages.slice(this.messages.length - 50);
                         }
                         this.lastId = data.last_id || (this.messages.length ? this.messages[this.messages.length - 1].id : this.lastId);
-                        if (shouldScroll) {
-                            this.$nextTick(() => this.scrollToBottom());
-                        }
+                        if (shouldScroll) this.$nextTick(this.scrollToBottom.bind(this));
                     }
-                } catch (e) {}
+                } catch (e) { /* тихо */ }
             },
 
-            async send() {
+            send: async function () {
                 var text = (this.inputText || '').trim();
                 if (!text || this.sending) return;
-
                 if (text.length > 280) {
-                    if (window.Game && window.Game.toast) {
-                        window.Game.toast('Сообщение слишком длинное (макс. 280 симв.)', 'error');
-                    }
+                    toast('Сообщение слишком длинное (макс. 280 симв.)', 'error');
                     return;
                 }
 
@@ -208,45 +267,28 @@
                     formData.append('channel', this.channel);
                     formData.append('message', text);
 
-                    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-                    var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
-
                     var res = await fetch('/chat/send', {
                         method: 'POST',
                         body: formData,
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': csrfToken
-                        }
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() }
                     });
 
-                    var newCsrf = res.headers.get('X-CSRF-TOKEN');
-                    if (newCsrf && csrfMeta) {
-                        csrfMeta.setAttribute('content', newCsrf);
-                    }
-
                     var data = await res.json();
-                    if (data && data.csrf_hash && csrfMeta) {
-                        csrfMeta.setAttribute('content', data.csrf_hash);
-                    }
+                    syncCsrf(data, res.headers);
 
                     if (data && data.success && data.data) {
                         var m = data.data;
                         m.segments = parseSegments(m.message, m.items_meta);
-                        if (!this.messages.some(existing => existing.id === m.id)) {
+                        var self = this;
+                        if (!this.messages.some(function (existing) { return existing.id === m.id; })) {
                             this.messages.push(m);
                         }
                         this.lastId = Math.max(this.lastId, m.id);
                         this.inputText = '';
                         this.itemPickerOpen = false;
-                        this.$nextTick(() => this.scrollToBottom());
+                        this.$nextTick(this.scrollToBottom.bind(this));
                     } else {
-                        var msg = (data && data.message) ? data.message : 'Не удалось отправить сообщение';
-                        if (window.Game && window.Game.toast) {
-                            window.Game.toast(msg, 'error');
-                        } else {
-                            alert(msg);
-                        }
+                        toast((data && data.message) ? data.message : 'Не удалось отправить сообщение', 'error');
                     }
                 } catch (e) {
                     console.error('Send error:', e);
@@ -255,40 +297,42 @@
                 }
             },
 
-            mentionUser(name) {
-                if (!name) return;
-                var prefix = '@' + name + ' ';
-                if (!this.inputText.startsWith(prefix)) {
-                    this.inputText = prefix + this.inputText;
-                }
+            // ---------- Ввод ----------
+
+            focusInput: function () {
                 var input = document.getElementById('chat-input-field');
                 if (input) input.focus();
             },
 
-            insertItemTag(itemId) {
+            mentionUser: function (name) {
+                if (!name) return;
+                var prefix = '@' + name + ' ';
+                if (this.inputText.indexOf(prefix) !== 0) {
+                    this.inputText = prefix + this.inputText;
+                }
+                this.focusInput();
+            },
+
+            insertItemTag: function (itemId) {
                 var tag = '[item:' + itemId + ']';
                 var current = this.inputText || '';
                 var matches = (current.match(/\[item:\d+\]/g) || []).length;
                 if (matches >= 3) {
-                    if (window.Game && window.Game.toast) {
-                        window.Game.toast('Максимум 3 предмета в одном сообщении', 'info');
-                    }
+                    toast('Максимум 3 предмета в одном сообщении', 'info');
                     return;
                 }
                 this.inputText = (current ? current + ' ' : '') + tag + ' ';
                 this.itemPickerOpen = false;
-                var input = document.getElementById('chat-input-field');
-                if (input) input.focus();
+                this.focusInput();
             },
 
-            insertEmoji(emoji) {
+            insertEmoji: function (emoji) {
                 this.inputText = (this.inputText || '') + emoji;
                 this.menuOpen = false;
-                var input = document.getElementById('chat-input-field');
-                if (input) input.focus();
+                this.focusInput();
             },
 
-            async toggleItemPicker() {
+            toggleItemPicker: async function () {
                 this.itemPickerOpen = !this.itemPickerOpen;
                 this.menuOpen = false;
                 if (this.itemPickerOpen && this.myItems.length === 0) {
@@ -296,7 +340,7 @@
                 }
             },
 
-            async loadMyItems() {
+            loadMyItems: async function () {
                 this.itemsLoading = true;
                 try {
                     var res = await fetch('/chat/my-items', {
@@ -314,32 +358,186 @@
                 }
             },
 
-            filteredMyItems() {
+            filteredMyItems: function () {
                 var q = (this.itemSearch || '').trim().toLowerCase();
                 if (!q) return this.myItems;
-                return this.myItems.filter(it => (it.name || '').toLowerCase().includes(q));
+                return this.myItems.filter(function (it) {
+                    return (it.name || '').toLowerCase().indexOf(q) !== -1;
+                });
             },
 
-            showItemTooltip(it) {
-                this.hoveredItem = it;
+            // ---------- Модалка предмета ----------
+
+            openItem: async function (itemId) {
+                if (!itemId) return;
+                this.playerModalOpen = false;
+                this.itemModal = { item: null };
+                this.itemModalOpen = true;
+                this.itemLoading = true;
+
+                try {
+                    var res = await fetch('/chat/item/' + encodeURIComponent(itemId), {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    var data = await res.json();
+                    if (data && data.success && data.card) {
+                        this.itemModal = { item: data.card };
+                    } else {
+                        toast((data && data.message) || 'Предмет не найден', 'error');
+                        this.itemModalOpen = false;
+                    }
+                } catch (e) {
+                    console.error('Item card error:', e);
+                    this.itemModalOpen = false;
+                } finally {
+                    this.itemLoading = false;
+                }
             },
 
-            hideItemTooltip() {
-                this.hoveredItem = null;
+            closeItemModal: function () {
+                this.itemModalOpen = false;
+                this.itemModal = { item: null };
             },
 
-            scrollToBottom() {
+            copyItemTag: function (itemId) {
+                var tag = '[item:' + itemId + ']';
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(tag).then(function () {
+                        toast('Тег скопирован: ' + tag, 'success');
+                    }).catch(function () {
+                        toast(tag, 'info');
+                    });
+                } else {
+                    toast(tag, 'info');
+                }
+            },
+
+            // ---------- Карточка игрока ----------
+
+            openPlayer: async function (playerId) {
+                if (!playerId) return;
+                this.itemModalOpen = false;
+                this.playerModal = {};
+                this.playerModalOpen = true;
+                this.playerLoading = true;
+                this.activeMessage = null;
+
+                try {
+                    var res = await fetch('/chat/player/' + encodeURIComponent(playerId), {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    var data = await res.json();
+                    if (data && data.success && data.player) {
+                        this.playerModal = data.player;
+                    } else {
+                        toast((data && data.message) || 'Игрок не найден', 'error');
+                        this.playerModalOpen = false;
+                    }
+                } catch (e) {
+                    console.error('Player card error:', e);
+                    this.playerModalOpen = false;
+                } finally {
+                    this.playerLoading = false;
+                }
+            },
+
+            /** «⋮» у сообщения: карточка автора + действия над сообщением. */
+            openMessageMenu: async function (message) {
+                if (!message) return;
+                await this.openPlayer(message.character_id);
+                this.activeMessage = message;
+            },
+
+            closePlayerModal: function () {
+                this.playerModalOpen = false;
+                this.playerModal = {};
+                this.activeMessage = null;
+            },
+
+            closeOverlays: function () {
+                this.itemPickerOpen = false;
+                this.menuOpen = false;
+                this.closeItemModal();
+                this.closePlayerModal();
+            },
+
+            openProfile: function () {
+                var url = (this.playerModal && this.playerModal.profile_url) || '';
+                if (url) window.location.href = url;
+            },
+
+            playerCanDelete: function () {
+                return !!(this.activeMessage && this.activeMessage.can_delete);
+            },
+
+            // ---------- Жалоба / удаление ----------
+
+            reportPlayerMessage: async function () {
+                if (!this.activeMessage) {
+                    toast('Выберите сообщение для жалобы', 'info');
+                    return;
+                }
+                var messageId = this.activeMessage.id;
+                try {
+                    var formData = new FormData();
+                    formData.append('message_id', messageId);
+                    formData.append('reason', 'other');
+
+                    var res = await fetch('/chat/report', {
+                        method: 'POST',
+                        body: formData,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() }
+                    });
+                    var data = await res.json();
+                    syncCsrf(data, res.headers);
+                    toast((data && data.message) || 'Жалоба отправлена', (data && data.success) ? 'success' : 'error');
+                } catch (e) {
+                    console.error('Report error:', e);
+                }
+            },
+
+            deletePlayerMessage: async function () {
+                if (!this.activeMessage) return;
+                if (!this.playerCanDelete()) {
+                    toast('Удалять можно только свои сообщения', 'error');
+                    return;
+                }
+                var messageId = this.activeMessage.id;
+                var self = this;
+                try {
+                    var res = await fetch('/chat/message/' + encodeURIComponent(messageId) + '/delete', {
+                        method: 'POST',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() }
+                    });
+                    var data = await res.json();
+                    syncCsrf(data, res.headers);
+                    if (data && data.success) {
+                        this.messages = this.messages.filter(function (m) {
+                            return Number(m.id) !== Number(messageId);
+                        });
+                        toast(data.message || 'Сообщение удалено', 'success');
+                    } else {
+                        toast((data && data.message) || 'Не удалось удалить сообщение', 'error');
+                    }
+                } catch (e) {
+                    console.error('Delete error:', e);
+                }
+            },
+
+            // ---------- Утилиты ----------
+
+            scrollToBottom: function () {
                 var el = document.getElementById('chat-messages-scroll');
                 if (el) el.scrollTop = el.scrollHeight;
             },
 
-            isNearBottom() {
+            isNearBottom: function () {
                 var el = document.getElementById('chat-messages-scroll');
                 if (!el) return true;
                 return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             },
 
-            formatTime(dtStr) {
+            formatTime: function (dtStr) {
                 if (!dtStr) return '';
                 try {
                     var d = new Date(dtStr.replace(' ', 'T'));
@@ -349,43 +547,11 @@
                 } catch (e) {
                     return '';
                 }
-            },
-
-            rarityBorderClass(rarity) {
-                var map = {
-                    common: 'border-slate-500/40 text-slate-300 bg-slate-800/40',
-                    uncommon: 'border-emerald-500/40 text-emerald-300 bg-emerald-950/40',
-                    rare: 'border-sky-500/40 text-sky-300 bg-sky-950/40',
-                    elite: 'border-indigo-500/40 text-indigo-300 bg-indigo-950/40',
-                    epic: 'border-purple-500/40 text-purple-300 bg-purple-950/40',
-                    legendary: 'border-amber-500/40 text-amber-300 bg-amber-950/40',
-                    celestial: 'border-rose-500/40 text-rose-300 bg-rose-950/40',
-                    exotic: 'border-teal-400/50 text-teal-200 bg-teal-950/40',
-                    mythic: 'border-orange-500/50 text-orange-200 bg-orange-950/40',
-                    ancient: 'border-red-600/50 text-red-200 bg-red-950/40'
-                };
-                return map[rarity] || map.common;
-            },
-
-            rarityTextClass(rarity) {
-                var map = {
-                    common: 'text-slate-300',
-                    uncommon: 'text-emerald-400',
-                    rare: 'text-sky-400',
-                    elite: 'text-indigo-400',
-                    epic: 'text-purple-400',
-                    legendary: 'text-amber-400',
-                    celestial: 'text-rose-400',
-                    exotic: 'text-teal-300',
-                    mythic: 'text-orange-400',
-                    ancient: 'text-red-400'
-                };
-                return map[rarity] || map.common;
             }
         };
     }
 
-    document.addEventListener('alpine:init', () => {
+    document.addEventListener('alpine:init', function () {
         Alpine.data('chatWidget', chatWidget);
     });
 })();

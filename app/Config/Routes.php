@@ -139,11 +139,26 @@ $routes->post('market/buy', 'MarketController::buy');
 $routes->post('market/cancel', 'MarketController::cancel');
 $routes->post('market/cancel-bulk', 'MarketController::cancelBulk');
 
-// Коллекции (предметы, фоны, аватары) + наградные сундуки прогресса
+// Колекции (предметы, фоны, аватары) + наградные сундуки прогресса
 $routes->get('collections', 'CollectionController::index');
 $routes->get('collections/data', 'CollectionController::data');
 $routes->get('collections/(:num)', 'CollectionController::index/$1');
 $routes->post('collections/claim-chest', 'CollectionController::claimChest');
+
+// === АДМИН-ПАНЕЛЬ ALPHA (изолированный модуль по /admin) ===
+// Публичная часть игры не содержит ни одной ссылки на /admin.
+// Все роуты прогоняются через фильтр AdminAuthFilter (404 для посторонних).
+$routes->get('admin/login', 'AdminController::login', ['filter' => 'adminAuth']);
+$routes->post('admin/login', 'AdminController::loginPost', ['filter' => 'adminAuth']);
+$routes->get('admin', 'AdminController::index', ['filter' => 'adminAuth']);
+$routes->get('admin/dashboard', 'AdminController::index', ['filter' => 'adminAuth']);
+$routes->get('admin/settings', 'AdminController::settings', ['filter' => 'adminAuth']);
+$routes->post('admin/settings/save', 'AdminController::settingsSave', ['filter' => 'adminAuth']);
+$routes->get('admin/staff', 'AdminController::staff', ['filter' => 'adminAuth']);
+$routes->post('admin/staff/save', 'AdminController::staffSave', ['filter' => 'adminAuth']);
+$routes->post('admin/staff/regenerate/(:num)', 'AdminController::staffRegenerate/$1', ['filter' => 'adminAuth']);
+$routes->post('admin/staff/revoke/(:num)', 'AdminController::staffRevoke/$1', ['filter' => 'adminAuth']);
+$routes->get('admin/audit', 'AdminController::audit', ['filter' => 'adminAuth']);
 
 // Инспекция предмета + блокировка предмета в инвентаре
 $routes->get('item/inspect/(:num)', 'MarketController::inspect/$1');
@@ -155,3 +170,7 @@ $routes->post('inventory/toggle-lock', 'Game::toggleLock');
 $routes->get('chat/messages', 'ChatController::messages');
 $routes->post('chat/send', 'ChatController::send');
 $routes->get('chat/my-items', 'ChatController::myItems');
+$routes->get('chat/item/(:num)', 'ChatController::itemCard/$1');
+$routes->get('chat/player/(:num)', 'ChatController::playerCard/$1');
+$routes->post('chat/report', 'ChatController::report');
+$routes->post('chat/message/(:num)/delete', 'ChatController::deleteMessage/$1');
